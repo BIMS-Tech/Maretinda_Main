@@ -132,7 +132,12 @@ UPDATE giyapay_subscription_config SET sandbox_mode = true;
 
 UPDATE platform_shipping_provider SET is_active = false;
 DELETE FROM seller_shipping_credential;
-DELETE FROM vendor_shipping_credential;
+-- Older databases (production included) never had this table
+DO $$ BEGIN
+  IF to_regclass('public.vendor_shipping_credential') IS NOT NULL THEN
+    DELETE FROM vendor_shipping_credential;
+  END IF;
+END $$;
 
 -- ── What is left that could reach a real person ─────────────────────────────
 SELECT 'customers with real email' AS check, count(*) FROM customer WHERE email NOT LIKE 'delivered+%@resend.dev' AND NOT pg_temp.keep(email)
