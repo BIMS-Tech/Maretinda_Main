@@ -72,9 +72,11 @@ test.describe('subscriptions (writes)', () => {
 
   test('SUB-03 a second trial is refused', async ({ request }) => {
     const token = await sellerToken(request, sellerC.email, sellerC.password)
+    // Growth is the only plan with a free month (since 28 November), so ask
+    // for it again: refused because the trial is used, not for lack of one
     const res = await request.post(`${API_URL}/vendor/subscription/trial`, {
       headers: { authorization: `Bearer ${token}` },
-      data: { plan_name: 'Starter' },
+      data: { plan_name: 'Growth' },
     })
     expect(res.status()).toBeGreaterThanOrEqual(400)
     expect(await res.text()).toMatch(/trial has already been used|already/i)
