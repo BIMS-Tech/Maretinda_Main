@@ -70,6 +70,6 @@ test('SEL-11 stock is entered on the Inventory page and shown on the product pag
   await page.goto(`/products/${productId}`)
   const onProduct = page.getByTestId('stock-editor').filter({ hasText: 'Stock' })
   await expect(onProduct.getByRole('spinbutton')).toHaveValue('7', { timeout: 60_000 })
-  // Starter has no stock alerts, but sees what is running low
+  // Every plan sees what is sold and waiting to ship (alerts by email are Growth and Premium)
   await expect(page.getByText('Sold, to ship')).toBeVisible()
 })
