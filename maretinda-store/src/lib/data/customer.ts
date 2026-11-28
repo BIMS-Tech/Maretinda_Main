@@ -408,11 +408,14 @@ export const updateCustomerPassword = async (
 			// fetch only rejects when the server can't be reached: an expired or
 			// used link answers 401, and must not be reported as a new password
 			if (!response.ok) {
+				// 403: the password belongs to a seller or admin account on this email, changed there
+				const refused = response.status === 403 ? ((await response.json().catch(() => ({}))) as any)?.message : null;
 				return {
 					error:
-						response.status === 401
+						refused ||
+						(response.status === 401
 							? 'This reset link has expired or was already used. Please ask for a new one.'
-							: "We couldn't update your password. Please try again.",
+							: "We couldn't update your password. Please try again."),
 					success: false,
 				};
 			}

@@ -19,6 +19,15 @@ export const storefrontUrl = () =>
 export const sellerPanelUrl = () =>
   (process.env.VENDOR_URL || process.env.SELLER_PANEL_URL || "https://seller.maretinda.com").replace(/\/$/, "")
 
+/** The admin panel: ADMIN_URL, else the first real site in ADMIN_CORS (so test links to test's admin). */
+export const adminPanelUrl = () => {
+  const fromCors = (process.env.ADMIN_CORS ?? "")
+    .split(",")
+    .map((o) => o.trim())
+    .find((o) => /^https:\/\//.test(o) && !/localhost|docs\.medusajs\.com/.test(o))
+  return (process.env.ADMIN_URL || fromCors || "https://admin.maretinda.com").replace(/\/$/, "")
+}
+
 /**
  * Sends one branded notice by email. Never throws: an email that fails must
  * not undo the order, approval or payment it reports. Returns whether it went.
