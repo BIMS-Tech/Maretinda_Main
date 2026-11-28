@@ -90,6 +90,15 @@ None of these touch the returns work, so they went live without it.
   creates such a return, in Mercur's old flow too. They are unwrapped and
   kept to the order shown.
 
+- **A password is reset only where its account signs in** (main ad11e069,
+  production 55de444a, 29 November). One email has one password, shared by
+  the shopper, seller and admin accounts on it, and the store's "Forgot
+  password" could change an admin's. Now an admin's password is reset only in
+  the admin, a seller's in the Seller Centre, a shopper's on the store; asked
+  elsewhere, the owner is emailed where to go and nothing changes. Sellers and
+  admins get reset emails again (the panels' "Forgot password" sent nothing).
+  Resets are limited to 5 an hour per email.
+
 ## Before production
 
 1. Owner finalises the policy: deposit amount, processing fee
