@@ -49,10 +49,19 @@ export const useReturns = (
   >
 ) => {
   const { data, ...rest } = useQuery({
-    queryFn: async () =>
-      fetchQuery(`/vendor/returns`, {
-        method: "GET",
-      }),
+    queryFn: async () => {
+      // Mercur's /vendor/returns takes no filters and answers every return of
+      // the shop as link rows ({ return_id, return }). Used as they came, each
+      // "return" had no id, and every order page listed the shop's returns
+      // and broke on them: unwrap, then keep this order's, with this status
+      const res: any = await fetchQuery(`/vendor/returns`, { method: "GET" })
+      const returns = ((res?.returns ?? []) as any[])
+        .map((row) => row?.return ?? row)
+        .filter((r) => r?.id)
+        .filter((r) => !query?.order_id || r.order_id === query.order_id)
+        .filter((r) => !query?.status || r.status === query.status)
+      return { ...res, returns, count: returns.length } as HttpTypes.AdminReturnsResponse
+    },
     queryKey: returnsQueryKeys.list(query),
     ...options,
   })
