@@ -7,6 +7,7 @@ import type {
 import { ContainerRegistrationKeys, Modules } from '@medusajs/framework/utils'
 import { PRODUCT_RULE_ATTRIBUTE, productIdsOfSeller } from '../lib/seller-promotion'
 import { sellerIdOfMember } from '../lib/seller-ownership'
+import { guardPasswordReset, guardPasswordUpdate } from '../lib/password-portal'
 import { authRateLimit, rateLimit } from '../lib/rate-limit'
 import { refusedPromoCode, storedPromoCodes } from '../lib/promotion-metadata'
 import { withFreeShippingPrice } from '../lib/free-shipping'
@@ -461,6 +462,16 @@ export default defineMiddlewares({
       method: ['POST'],
       middlewares: [rateLimit({ name: 'shopper-profile', max: 10, windowMs: HOUR })],
     },
+    // One email has one password: it is reset only where its most powerful account signs in (lib/password-portal)
+    {
+      matcher: '/auth/:actor_type/emailpass/reset-password',
+      method: ['POST'],
+      middlewares: [
+        rateLimit({ name: 'password-reset', max: 5, windowMs: HOUR, key: (req) => String((req.body as any)?.identifier ?? '').toLowerCase() }),
+        guardPasswordReset(),
+      ],
+    },
+    { matcher: '/auth/:actor_type/emailpass/update', method: ['POST'], middlewares: [guardPasswordUpdate()] },
     {
       matcher: '/store/uploads',
       method: ['POST'],
