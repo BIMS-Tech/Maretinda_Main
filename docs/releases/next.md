@@ -83,6 +83,13 @@ None of these touch the returns work, so they went live without it.
   sit side by side again, in the brand purple: done steps ticked, the
   current one ringed.
 
+- **Seller order pages broke once a shop had a return** (main 2f89d027).
+  Every order page of that shop showed "An error occurred": the order
+  summary listed all the shop's returns from Mercur's /vendor/returns,
+  which answers wrapped rows without ids. Approving a return request
+  creates such a return, in Mercur's old flow too. They are unwrapped and
+  kept to the order shown.
+
 ## Before production
 
 1. Owner finalises the policy: deposit amount, processing fee

@@ -37,7 +37,7 @@ test('SEL-11 stock is entered on the Inventory page and shown on the product pag
   test.setTimeout(240_000)
   const seller = await apiSeller(request, 'stock')
   const headers = { authorization: `Bearer ${await sellerToken(request, seller.email, seller.password)}`, 'x-publishable-api-key': PUBLISHABLE_KEY }
-  await request.post(`${API_URL}/vendor/subscription/trial`, { headers, data: { plan_name: 'Starter' } })
+  await request.post(`${API_URL}/vendor/subscription/trial`, { headers, data: { plan_name: 'Growth' } })
   await request.post(`${API_URL}/vendor/delivery-setup`, {
     headers,
     data: {
