@@ -8,6 +8,7 @@ import { Segmented, SPRING } from '@/components/motion'
 import { AccountEmpty } from '@/components/organisms/Layout/AccountHeading'
 import type { VoucherPromotion } from '@/lib/data/vouchers'
 import { removeVoucher } from '@/lib/data/vouchers'
+import { stateNote, usable, walletState } from '@/lib/helpers/voucher-status'
 import { toast } from '@/lib/helpers/toast'
 
 type WalletTab = 'active' | 'used' | 'expired'
@@ -19,8 +20,10 @@ function WalletVoucherCard({
 	voucher: VoucherPromotion
 	onRemove: (id: string) => void
 }) {
-	const isExpired =
-		voucher.expires_at && new Date(voucher.expires_at) < new Date()
+	// Used, ended, or a first-order offer this buyer can't use any more
+	const state = walletState(voucher)
+	const note = stateNote(voucher, state)
+	const isExpired = !usable(state)
 
 	return (
 		<div
@@ -74,9 +77,9 @@ function WalletVoucherCard({
 							</div>
 						)}
 
-						<div className="text-xs mt-2" style={{ color: '#9ca3af' }}>
-							{isExpired
-								? 'Expired'
+						<div className="text-xs mt-2" data-testid="wallet-state" data-state={state} style={{ color: isExpired ? '#6b7280' : '#9ca3af' }}>
+							{note
+								? note
 								: voucher.expires_at
 								? `Valid until ${new Date(voucher.expires_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}`
 								: 'No expiry'}
@@ -101,12 +104,15 @@ function WalletVoucherCard({
 							</Link>
 						)}
 
-						<button
-							className="text-xs text-gray-400 hover:text-red-500 transition-colors"
-							onClick={() => onRemove(voucher.id)}
-						>
-							Remove
-						</button>
+						{/* Only a claimed voucher is in the wallet to remove; a code typed at checkout isn't */}
+						{voucher.is_collected && state !== 'used' && (
+							<button
+								className="text-xs text-gray-400 hover:text-red-500 transition-colors"
+								onClick={() => onRemove(voucher.id)}
+							>
+								Remove
+							</button>
+						)}
 					</div>
 				</div>
 			</div>
@@ -122,13 +128,10 @@ export default function UserVouchersClient({
 	const [vouchers, setVouchers] = useState(initialVouchers)
 	const [activeTab, setActiveTab] = useState<WalletTab>('active')
 
-	const now = new Date()
-	const activeVouchers = vouchers.filter(
-		(v) => !v.expires_at || new Date(v.expires_at) >= now
-	)
-	const expiredVouchers = vouchers.filter(
-		(v) => v.expires_at && new Date(v.expires_at) < now
-	)
+	// Active: still usable. Used: on an order. Expired: ended, or a first-order offer no longer applicable
+	const activeVouchers = vouchers.filter((v) => usable(walletState(v)))
+	const usedVouchers = vouchers.filter((v) => walletState(v) === 'used')
+	const expiredVouchers = vouchers.filter((v) => ['expired', 'first_order_passed'].includes(walletState(v)))
 
 	const handleRemove = async (promotionId: string) => {
 		const result = await removeVoucher(promotionId)
@@ -142,10 +145,11 @@ export default function UserVouchersClient({
 
 	const tabs: { key: WalletTab; label: string; count: number }[] = [
 		{ key: 'active', label: 'Active', count: activeVouchers.length },
+		{ key: 'used', label: 'Used', count: usedVouchers.length },
 		{ key: 'expired', label: 'Expired', count: expiredVouchers.length },
 	]
 
-	const displayed = activeTab === 'active' ? activeVouchers : expiredVouchers
+	const displayed = activeTab === 'active' ? activeVouchers : activeTab === 'used' ? usedVouchers : expiredVouchers
 
 	return (
 		<div>
@@ -174,9 +178,13 @@ export default function UserVouchersClient({
 							<path d="M3 8.500A1.500 1.500 0 014.500 7h15A1.500 1.500 0 0121 8.500v1.600a2 2 0 000 3.800v1.600a1.500 1.500 0 01-1.500 1.500h-15A1.500 1.500 0 013 15.500v-1.600a2 2 0 000-3.800V8.500zM14 7.500v9" strokeDasharray="0" />
 						</svg>
 					}
-					title={activeTab === 'active' ? 'No vouchers yet' : 'No expired vouchers'}
+					title={activeTab === 'active' ? 'No vouchers yet' : activeTab === 'used' ? 'No used vouchers' : 'No expired vouchers'}
 				>
-					{activeTab === 'active' ? 'Collect a voucher and it waits here until you check out.' : 'Vouchers you did not use in time are listed here.'}
+					{activeTab === 'active'
+						? 'Collect a voucher and it waits here until you check out.'
+						: activeTab === 'used'
+							? 'Vouchers and codes you used on an order are listed here.'
+							: "Vouchers that ended, or first-order offers you can't use any more, are listed here."}
 				</AccountEmpty>
 			) : (
 				<ul className="grid grid-cols-1 gap-4 md:grid-cols-2">

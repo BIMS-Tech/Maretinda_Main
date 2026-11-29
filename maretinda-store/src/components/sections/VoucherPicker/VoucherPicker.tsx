@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { VoucherPromotion } from '@/lib/data/vouchers'
 import { getMyVouchers } from '@/lib/data/vouchers'
+import { stateNote, usable, walletState } from '@/lib/helpers/voucher-status'
 
 const BRAND = '#432C63'
 const ACCENT = '#FFC533'
@@ -71,14 +72,16 @@ export default function VoucherPicker({
 
 	// cartTotal (cart.subtotal) and v.min_order are both in major currency units
 	// (pesos), matching how prices are displayed via convertToLocale. Compare directly.
+	// The wallet also lists used and expired vouchers now: offer only what can still be applied
 	const eligibleVouchers = vouchers.filter((v) => {
-		if (v.expires_at && new Date(v.expires_at) < new Date()) return false
+		if (!usable(walletState(v))) return false
 		if (v.min_order && cartTotal < v.min_order) return false
 		return true
 	})
 
 	const ineligibleVouchers = vouchers.filter((v) => {
-		if (v.expires_at && new Date(v.expires_at) < new Date()) return true
+		if (walletState(v) === 'used') return false
+		if (!usable(walletState(v))) return true
 		if (v.min_order && cartTotal < v.min_order) return true
 		return false
 	})
@@ -237,10 +240,7 @@ export default function VoucherPicker({
 										Not available for this order
 									</p>
 									{ineligibleVouchers.map((v) => {
-										const reason =
-											v.expires_at && new Date(v.expires_at) < new Date()
-												? 'Expired'
-												: `Min. spend ₱${v.min_order?.toLocaleString()}`
+										const reason = stateNote(v) ?? `Min. spend ₱${v.min_order?.toLocaleString()}`
 										return (
 											<VoucherPickerCard
 												key={v.id}

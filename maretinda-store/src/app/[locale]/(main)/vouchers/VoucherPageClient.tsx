@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { stateNote, usable, walletState } from '@/lib/helpers/voucher-status'
 import type { VoucherPromotion } from '@/lib/data/vouchers'
 import { collectVoucher } from '@/lib/data/vouchers'
 import { toast } from '@/lib/helpers/toast'
@@ -18,8 +19,10 @@ function VoucherCard({
 	isLoggedIn: boolean
 	onCollect: (v: VoucherPromotion) => void
 }) {
-	const isExpired =
-		voucher.expires_at && new Date(voucher.expires_at) < new Date()
+	// Claimed, used, ended or not applicable to this buyer: it stays listed, marked
+	const state = walletState(voucher)
+	const note = stateNote(voucher, state)
+	const isExpired = !usable(state)
 
 	const expiryLabel = voucher.expires_at
 		? `Valid until ${new Date(voucher.expires_at).toLocaleDateString('en-PH', {
@@ -92,9 +95,9 @@ function VoucherCard({
 							</div>
 						)}
 
-						{/* Expiry */}
-						<div className="text-xs mt-2" style={{ color: '#9ca3af' }}>
-							{isExpired ? '⛔ Expired' : expiryLabel}
+						{/* Expiry, or why it can't be used */}
+						<div className="text-xs mt-2" data-testid="voucher-state" data-state={state} style={{ color: isExpired ? '#6b7280' : '#9ca3af' }}>
+							{note ?? expiryLabel}
 						</div>
 					</div>
 
@@ -108,7 +111,9 @@ function VoucherCard({
 						</code>
 
 						{isExpired ? (
-							<span className="text-xs text-gray-400">Expired</span>
+							<span className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-100 text-gray-500">
+								{state === 'used' ? 'Used' : state === 'first_order_passed' ? 'Not applicable' : 'Expired'}
+							</span>
 						) : voucher.is_collected ? (
 							<span
 								className="text-xs font-semibold px-3 py-1.5 rounded-lg"
