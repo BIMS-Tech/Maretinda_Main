@@ -1,9 +1,13 @@
 import { Container, Heading, Input, Label, Select, Text, Textarea } from "@medusajs/ui"
+import { useQuery } from "@tanstack/react-query"
 import { ReactNode } from "react"
 
 import { useCampaigns } from "../../hooks/api/campaigns"
-import { usePromotions } from "../../hooks/api/promotions"
 import type { HeroSettings } from "../../hooks/api/site-settings"
+import { sdk } from "../../lib/client"
+
+/** Maretinda's own active promotions with a code (never a shop's), from /admin/platform-promotions. */
+type PlatformPromo = { id: string; code: string; discount_label: string; min_order: number | null; first_order_only: boolean }
 
 /** What the store shows when a field is left empty (matches backend CARD_DEFAULTS). */
 const DEFAULT = {
@@ -29,13 +33,12 @@ const Row = ({ label, hint, children }: { label: string; hint?: string; children
   </div>
 )
 
-/** The promotion's own wording: "₱200 off", and its minimum order when it has one. */
-const describePromo = (p: any) => {
-  const m = p?.application_method
-  const title = m?.type === "fixed" ? `${peso(Number(m.value) || 0)} off` : m?.type === "percentage" ? `${m.value}% off` : "Voucher"
-  const rule = (p?.rules ?? []).find((r: any) => r.attribute === "subtotal")
-  const min = Number(rule?.values?.[0]?.value ?? rule?.values?.[0])
-  return { title, note: min > 0 ? `first order over ${peso(min)}` : "" }
+/** The promotion's own wording, as the store words it: "₱200 off", "first order over ₱1,500". */
+const describePromo = (p: PlatformPromo | null) => {
+  if (!p) return { title: "", note: "" }
+  const min = p.min_order ? peso(p.min_order) : ""
+  const note = min ? `${p.first_order_only ? "first order" : "orders"} over ${min}` : p.first_order_only ? "on your first order" : ""
+  return { title: p.discount_label, note }
 }
 
 type Set = (key: keyof HeroSettings, value: string) => void
@@ -46,10 +49,13 @@ type Set = (key: keyof HeroSettings, value: string) => void
  * can be automatic, pinned, or hidden, and its words and link changed.
  */
 export const SidebarCards = ({ form, set }: { form: HeroSettings; set: Set }) => {
-  const { promotions = [] } = usePromotions({ limit: 100, fields: "id,code,status,*application_method,*rules,*rules.values" } as any)
+  const { data: platform } = useQuery({
+    queryKey: ["admin", "platform-promotions"],
+    queryFn: () => sdk.client.fetch<{ promotions: PlatformPromo[] }>("/admin/platform-promotions"),
+  })
   const { campaigns = [] } = useCampaigns({ limit: 100 } as any)
   const now = Date.now()
-  const activePromos = (promotions as any[]).filter((p) => p.status === "active" && p.code)
+  const activePromos = platform?.promotions ?? []
   const liveCampaigns = (campaigns as any[]).filter((c) => !c.ends_at || new Date(c.ends_at).getTime() > now)
 
   const welcomeMode = form.welcome_mode ?? (form.welcome_promo_code ? "promo" : "auto")
@@ -62,7 +68,7 @@ export const SidebarCards = ({ form, set }: { form: HeroSettings; set: Set }) =>
       : welcomeMode === "promo"
         ? activePromos.find((p) => p.code === form.welcome_promo_code) ?? null
         : activePromos.find((p) => p.code === form.welcome_promo_code) ??
-          activePromos.find((p) => p.application_method?.type === "fixed") ??
+          activePromos.find((p) => p.discount_label.startsWith("₱")) ??
           activePromos[0] ??
           null
   const promoWords = describePromo(promo)
@@ -100,18 +106,19 @@ export const SidebarCards = ({ form, set }: { form: HeroSettings; set: Set }) =>
               </Select>
             </Row>
             {welcomeMode === "promo" && (
-              <Row label="Promotion" hint="Active promotions with a code, from Promotions.">
+              <Row label="Promotion" hint="Maretinda's own active promotions with a code (shops' are left out), from Promotions.">
                 <Select value={form.welcome_promo_code || undefined} onValueChange={(v) => set("welcome_promo_code", v)}>
                   <Select.Trigger aria-label="Promotion"><Select.Value placeholder="Choose a promotion" /></Select.Trigger>
                   <Select.Content>
                     {activePromos.map((p) => (
                       <Select.Item key={p.id} value={p.code}>
-                        {p.code} · {describePromo(p).title}
+                        {p.code} · {p.discount_label}
+                        {p.first_order_only ? " · first order only" : ""}
                       </Select.Item>
                     ))}
                   </Select.Content>
                 </Select>
-                {!activePromos.length && <Text size="small" className="mt-1 text-ui-fg-error">No active promotion has a code. Create one in Promotions.</Text>}
+                {!activePromos.length && <Text size="small" className="mt-1 text-ui-fg-error">No active platform promotion has a code. Create one in Promotions.</Text>}
               </Row>
             )}
             {welcomeMode !== "off" && (
