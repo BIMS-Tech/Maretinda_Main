@@ -153,6 +153,70 @@ async function resolveProductNumbers(req: MedusaRequest, productLink: string | u
   }
 }
 
+/** What the two sidebar cards show, from the admin's Store Front settings. */
+export const CARD_DEFAULTS = {
+  welcome_eyebrow: "Welcome offer",
+  welcome_button_label: "Claim",
+  welcome_link: "/vouchers",
+  festival_eyebrow: "Sari-Sari Festival",
+  festival_headline: "Up to 70% off\nlocal brands",
+  festival_button_label: "Shop now",
+  festival_link: "/categories",
+}
+
+const text = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "")
+const safeLink = (v: unknown) => {
+  const t = text(v, 300)
+  // A path on the store, or a full https link; anything else falls back
+  return /^\/[^/\\]/.test(t) || /^https:\/\//.test(t) ? t : ""
+}
+
+type Settings = Record<string, any>
+
+/**
+ * The yellow card: a platform promotion and how to word it.
+ * welcome_mode: "auto" (the pinned or first active promotion) | "promo" (that
+ * code only) | "off". A card never shows a code that can't be used: with no
+ * such promotion it is hidden.
+ */
+export function welcomeCard(settings: Settings, promo: Record<string, any> | null) {
+  const mode = settings.welcome_mode ?? (settings.welcome_promo_code ? "promo" : "auto")
+  if (mode === "off" || !promo) return null
+  const note = text(settings.welcome_note) || (promo.min_order ? `first order over ₱${Number(promo.min_order).toLocaleString("en-PH")}` : "")
+  return {
+    eyebrow: text(settings.welcome_eyebrow, 40) || CARD_DEFAULTS.welcome_eyebrow,
+    title: text(settings.welcome_title, 40) || promo.discount_label,
+    note,
+    code: promo.code,
+    button_label: text(settings.welcome_button_label, 24) || CARD_DEFAULTS.welcome_button_label,
+    link: safeLink(settings.welcome_link) || CARD_DEFAULTS.welcome_link,
+  }
+}
+
+/**
+ * The dark card: a campaign, or the admin's own text.
+ * festival_mode: "auto" (the pinned or first active campaign, else the text) |
+ * "campaign" (that campaign only) | "custom" (the text) | "off".
+ */
+export function festivalCard(settings: Settings, campaign: Record<string, any> | null) {
+  const mode = settings.festival_mode ?? (settings.featured_campaign_id ? "campaign" : "auto")
+  if (mode === "off") return null
+  const useCampaign = (mode === "campaign" || mode === "auto") && campaign
+  if (mode === "campaign" && !campaign) return null
+  const customEnds = text(settings.festival_ends_at, 40)
+  const endsAt = useCampaign ? campaign!.ends_at ?? null : customEnds && !Number.isNaN(Date.parse(customEnds)) ? customEnds : null
+  // A custom card whose end date has passed is taken down
+  if (!useCampaign && endsAt && Date.parse(endsAt) < Date.now()) return null
+  return {
+    eyebrow: text(settings.festival_eyebrow, 40) || (useCampaign ? campaign!.name : CARD_DEFAULTS.festival_eyebrow),
+    headline: text(settings.festival_headline, 80) || CARD_DEFAULTS.festival_headline,
+    button_label: text(settings.festival_button_label, 24) || CARD_DEFAULTS.festival_button_label,
+    link: safeLink(settings.festival_link) || (useCampaign ? `/campaigns/${campaign!.id}` : CARD_DEFAULTS.festival_link),
+    ends_at: endsAt,
+    campaign_id: useCampaign ? campaign!.id : null,
+  }
+}
+
 /**
  * GET /store/hero-content
  *
@@ -199,7 +263,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
     const allActive = await promotionService.listPromotions(
       { status: ["active"] },
-      { take: 200, relations: ["application_method", "rules"] }
+      { take: 200, relations: ["application_method", "rules", "rules.values"] }
     ) as any[]
 
     const platformPromos = allActive.filter(
@@ -233,6 +297,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
     const activeCampaigns = (allCampaigns || []).filter((c: any) => {
       if (c.ends_at && new Date(c.ends_at) < now) return false
+      if (c.starts_at && new Date(c.starts_at) > now) return false
       return true
     })
 
@@ -278,7 +343,16 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       // seller table may not exist in all environments
     }
 
-    res.status(200).json({ welcome_promo, featured_campaign, site_settings, sellers_count })
+    // The two sidebar cards, worked out here so the store only draws them
+    const cards = {
+      welcome: welcomeCard(site_settings, (site_settings.welcome_mode ?? (pinnedCode ? "promo" : "auto")) === "promo" && pinnedCode && welcomeRaw?.code !== pinnedCode ? null : welcome_promo),
+      festival: festivalCard(
+        site_settings,
+        (site_settings.festival_mode ?? (pinnedCampaignId ? "campaign" : "auto")) === "campaign" && pinnedCampaignId && featuredRaw?.id !== pinnedCampaignId ? null : featuredRaw
+      ),
+    }
+
+    res.status(200).json({ welcome_promo, featured_campaign, site_settings, sellers_count, cards })
   } catch (error: any) {
     console.error("[Store Hero Content] GET error:", error.message)
     res.status(500).json({ message: "Failed to retrieve hero content" })

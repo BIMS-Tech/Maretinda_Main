@@ -86,6 +86,17 @@ export const Hero = ({ buttons, heroContent }: HeroProps) => {
 	const festivalLink = fc?.shop_link || FALLBACK.festival_link
 	const festivalEndsAt = fc?.ends_at || null
 
+	// The sidebar cards as the admin set them on Store Front (a hidden one is null);
+	// an older backend sends no cards, and they are worked out as before
+	const cards = heroContent?.cards
+	const welcome = cards
+		? cards.welcome
+		: { button_label: 'Claim', code: welcomeCode, eyebrow: 'Welcome offer', link: '/vouchers', note: `first order over ${welcomeMinOrder}`, title: welcomeLabel }
+	const festival = cards
+		? cards.festival
+		: { button_label: 'Shop now', ends_at: festivalEndsAt, eyebrow: fc?.badge_label || festivalName, headline: festivalDiscount, link: festivalLink }
+	const hasSidebar = !!(welcome || festival)
+
 	return (
 		<section
 			style={{
@@ -96,7 +107,7 @@ export const Hero = ({ buttons, heroContent }: HeroProps) => {
 			<div className="max-w-[1360px] mx-auto px-4 lg:px-6 py-8 grid grid-cols-12 gap-4 lg:gap-5">
 
 				{/* Main hero card */}
-				<div className="col-span-12 lg:col-span-8 relative rounded-2xl overflow-hidden lg:min-h-[420px] flex flex-col lg:flex-row" style={{ backgroundColor: '#FBF9FC' }}>
+				<div className={`col-span-12 ${hasSidebar ? 'lg:col-span-8' : 'lg:col-span-12'} relative rounded-2xl overflow-hidden lg:min-h-[420px] flex flex-col lg:flex-row`} style={{ backgroundColor: '#FBF9FC' }}>
 					{/* Striped background */}
 					<div
 						className="absolute inset-0"
@@ -218,24 +229,28 @@ export const Hero = ({ buttons, heroContent }: HeroProps) => {
 
 				</div>
 
-				{/* Promo sidebar */}
+				{/* Promo sidebar, as set on the admin's Store Front */}
+				{hasSidebar && (
 				<div className="col-span-12 lg:col-span-4 flex flex-col gap-4 lg:gap-5">
 					{/* Welcome offer — yellow card */}
-					<div className="rise-in group relative flex min-h-[190px] flex-1 flex-col justify-between overflow-hidden rounded-2xl p-6" style={{ ...after(260), backgroundColor: '#FFC533', color: '#432C63' }}>
+					{welcome && (
+					<div className="rise-in group relative flex min-h-[190px] flex-1 flex-col justify-between overflow-hidden rounded-2xl p-6" data-testid="hero-welcome" style={{ ...after(260), backgroundColor: '#FFC533', color: '#432C63' }}>
 						<div>
-							<div className="text-[11px] font-bold tracking-[0.16em] uppercase opacity-70">Welcome offer</div>
-							<div className="mt-2 font-serif leading-[1] tracking-[-0.01em]" style={{ fontSize: '40px' }}>{welcomeLabel}</div>
-							<div className="mt-1 text-[13px] font-medium opacity-85">first order over {welcomeMinOrder}</div>
+							<div className="text-[11px] font-bold tracking-[0.16em] uppercase opacity-70">{welcome.eyebrow}</div>
+							<div className="mt-2 font-serif leading-[1] tracking-[-0.01em]" style={{ fontSize: '40px' }}>{welcome.title}</div>
+							{welcome.note && <div className="mt-1 text-[13px] font-medium opacity-85">{welcome.note}</div>}
 						</div>
 						<div className="flex items-center justify-between">
-							<code className="font-mono text-[12px] font-bold px-2.5 py-1 rounded-md tracking-wider" style={{ backgroundColor: '#432C63', color: '#FFC533' }}>{welcomeCode}</code>
-							<Link href="/vouchers" className="press text-[13px] font-bold inline-flex items-center gap-1.5"><span className="link-line">Claim</span> <span aria-hidden="true" className="arrow inline-block">→</span></Link>
+							<code className="font-mono text-[12px] font-bold px-2.5 py-1 rounded-md tracking-wider" style={{ backgroundColor: '#432C63', color: '#FFC533' }}>{welcome.code}</code>
+							<Link href={welcome.link} className="press text-[13px] font-bold inline-flex items-center gap-1.5"><span className="link-line">{welcome.button_label}</span> <span aria-hidden="true" className="arrow inline-block">→</span></Link>
 						</div>
 						<div className="absolute -right-8 -top-8 w-32 h-32 rounded-full border-2 border-[#432C63]/20 transition-transform duration-1000 ease-soft group-hover:scale-125" />
 					</div>
+					)}
 
 					{/* Featured campaign card */}
-					<div className="rise-in group relative flex min-h-[190px] flex-1 flex-col justify-between overflow-hidden rounded-2xl p-6 text-white" style={{ ...after(380), backgroundColor: '#372248' }}>
+					{festival && (
+					<div className="rise-in group relative flex min-h-[190px] flex-1 flex-col justify-between overflow-hidden rounded-2xl p-6 text-white" data-testid="hero-festival" style={{ ...after(380), backgroundColor: '#372248' }}>
 						<div
 							className="absolute inset-0 opacity-30"
 							style={{
@@ -244,28 +259,25 @@ export const Hero = ({ buttons, heroContent }: HeroProps) => {
 							}}
 						/>
 						<div className="relative">
-							{fc?.badge_label && (
-								<div className="text-[11px] font-bold tracking-[0.16em] uppercase" style={{ color: '#FFC533' }}>{fc.badge_label}</div>
-							)}
-							{!fc?.badge_label && (
-								<div className="text-[11px] font-bold tracking-[0.16em] uppercase" style={{ color: '#FFC533' }}>{festivalName}</div>
-							)}
+							<div className="text-[11px] font-bold tracking-[0.16em] uppercase" style={{ color: '#FFC533' }}>{festival.eyebrow}</div>
 							<div className="mt-2 font-serif leading-[1.05] tracking-[-0.01em]" style={{ fontSize: '28px' }}>
-								{festivalDiscount.split('\n').map((line, i) => <span key={i}>{line}{i === 0 && <br />}</span>)}
+								{festival.headline.split('\n').map((line, i, all) => <span key={i}>{line}{i < all.length - 1 && <br />}</span>)}
 							</div>
 						</div>
 						<div className="relative flex items-center justify-between">
-							{festivalEndsAt ? <FlashSaleCountdown endsAt={festivalEndsAt} tone="dark" /> : <span />}
+							{festival.ends_at ? <FlashSaleCountdown endsAt={festival.ends_at} tone="dark" /> : <span />}
 							<Link
-								href={festivalLink}
+								href={festival.link}
 								className="press text-[12px] font-bold px-3.5 py-1.5 rounded-full bg-white"
 								style={{ color: '#432C63' }}
 							>
-								Shop now
+								{festival.button_label}
 							</Link>
 						</div>
 					</div>
+					)}
 				</div>
+				)}
 			</div>
 
 			{/* Service strip */}
