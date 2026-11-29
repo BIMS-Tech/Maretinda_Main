@@ -20,6 +20,9 @@ export interface VoucherPromotion {
   is_collected?: boolean
   collected_voucher_id?: string
   metadata?: Record<string, any> | null
+  /** Where it stands for this buyer (see lib/helpers/voucher-status) */
+  wallet_status?: 'available' | 'claimed' | 'used' | 'expired' | 'first_order_passed'
+  used_at?: string | null
 }
 
 const baseHeaders = () => ({

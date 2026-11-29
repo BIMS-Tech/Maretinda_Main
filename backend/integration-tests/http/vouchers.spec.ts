@@ -232,5 +232,60 @@ medusaIntegrationTestRunner({
         expect(res.data.message ?? "").not.toMatch(/first-time|Sign in/)
       })
     })
+
+    describe("where each voucher stands for the buyer", () => {
+      /** An order that used a promotion: as a collected voucher or a code typed at checkout. */
+      async function orderUsing(customerId: string, p: { id: string; code?: string | null }) {
+        await getContainer()
+          .resolve(Modules.ORDER)
+          .createOrders({
+            customer_id: customerId,
+            currency_code: "php",
+            email: "b@example.test",
+            items: [{ title: "X", quantity: 1, unit_price: 500, adjustments: [{ code: p.code ?? "", amount: 100, promotion_id: p.id }] }],
+          } as any)
+      }
+      const statusIn = (list: any[], code: string) => list.find((v) => v.code === code)?.wallet_status
+
+      it("a first-order offer stays listed for a buyer who has ordered, as not applicable", async () => {
+        await promotion("WELCOME", { metadata: { first_order_only: true } })
+        const ordered = await createCustomer(getContainer())
+        await placeOrderFor(ordered.customer.id)
+        const fresh = await createCustomer(getContainer())
+
+        expect(statusIn((await api.get("/store/vouchers", store(ordered.token))).data.vouchers, "WELCOME")).toBe("first_order_passed")
+        expect(statusIn((await api.get("/store/vouchers", store(fresh.token))).data.vouchers, "WELCOME")).toBe("available")
+      })
+
+      it("claimed, then used; a code typed at checkout shows as used too", async () => {
+        const saved = await promotion("SAVE100")
+        const typed = await promotion("TYPED50")
+        const { customer, token } = await createCustomer(getContainer())
+        await api.post("/store/vouchers/collect", { promotion_id: saved.id }, store(token))
+        expect(statusIn((await api.get("/store/vouchers/my", store(token))).data.vouchers, "SAVE100")).toBe("claimed")
+
+        await orderUsing(customer.id, saved)
+        await orderUsing(customer.id, typed)
+        const mine = (await api.get("/store/vouchers/my", store(token))).data.vouchers
+        expect(statusIn(mine, "SAVE100")).toBe("used")
+        expect(statusIn(mine, "TYPED50")).toBe("used")
+        expect(mine.find((v: any) => v.code === "TYPED50").used_at).toBeTruthy()
+        expect(statusIn((await api.get("/store/vouchers", store(token))).data.vouchers, "SAVE100")).toBe("used")
+      })
+
+      it("a claimed voucher that ended, or a first-order offer after another order, is no longer usable", async () => {
+        const old = await promotion("OLDSALE")
+        const welcome = await promotion("WELCOME2", { metadata: { first_order_only: true } })
+        const { customer, token } = await createCustomer(getContainer())
+        await api.post("/store/vouchers/collect", { promotion_id: old.id }, store(token))
+        await api.post("/store/vouchers/collect", { promotion_id: welcome.id }, store(token))
+        await getContainer().resolve(Modules.PROMOTION).updatePromotions([{ id: old.id, status: "inactive" }] as any)
+        await placeOrderFor(customer.id)
+
+        const mine = (await api.get("/store/vouchers/my", store(token))).data.vouchers
+        expect(statusIn(mine, "OLDSALE")).toBe("expired")
+        expect(statusIn(mine, "WELCOME2")).toBe("first_order_passed")
+      })
+    })
   },
 })

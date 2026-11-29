@@ -27,6 +27,22 @@ export interface PromotionWithVoucher {
   is_collected?: boolean
   collected_voucher_id?: string
   metadata?: Record<string, any> | null
+  /**
+   * Where it stands for this buyer: available to collect, claimed (in their
+   * wallet), used on an order, expired (ended or withdrawn), or a first-order
+   * offer they can't use any more because they have ordered.
+   */
+  wallet_status?: "available" | "claimed" | "used" | "expired" | "first_order_passed"
+  used_at?: string | null
+}
+
+const RELATIONS = ["application_method", "rules", "rules.values", "campaign"]
+
+/** Ended: withdrawn, or its campaign is over. */
+const isOver = (p: any, now = new Date()) => {
+  if (p.status && p.status !== "active") return true
+  const ends = p.ends_at ?? p.campaign?.ends_at
+  return !!ends && new Date(ends) < now
 }
 
 export default class VoucherService {
@@ -76,14 +92,14 @@ export default class VoucherService {
     const promotions = await this.withMetadata(
       await promotionService.listPromotions(
         { status: ["active"] },
-        { take: 200, relations: ["application_method", "rules", "rules.values"] }
+        { take: 200, relations: RELATIONS }
       )
     )
 
     // Filter by seller scope, optional seller filter, and expiry
     const now = new Date()
     const visible = promotions.filter((p: any) => {
-      if (p.ends_at && new Date(p.ends_at) < now) return false
+      if (isOver(p, now)) return false
       const meta = p.metadata || {}
       if (meta.scope === "seller" || meta.seller_id) {
         if (sellerIdFilter && meta.seller_id !== sellerIdFilter) return false
@@ -109,13 +125,49 @@ export default class VoucherService {
       customerHasOrders = orderCheck.rows.length > 0
     }
 
+    const used = customerId ? await this.usedPromotions(customerId) : new Map()
+
+    // Everything stays listed: a first-order offer a buyer who has ordered can't use is
+    // marked as such (first_order_passed) rather than vanishing from the page
     return visible
-      .filter((p: any) => {
-        // Hide first_order_only vouchers from customers who have previous orders
-        if (p.metadata?.first_order_only && customerId && customerHasOrders) return false
-        return true
+      .map((p: any) => {
+        const v = this.formatPromotion(p, collectedMap.get(p.id))
+        return { ...v, ...this.walletStatus(p, !!collectedMap.get(p.id), used.get(p.id), customerHasOrders, now) }
       })
-      .map((p: any) => this.formatPromotion(p, collectedMap.get(p.id)))
+  }
+
+  /** Where a voucher stands for this buyer (see PromotionWithVoucher.wallet_status). */
+  private walletStatus(p: any, collected: boolean, usedAt: Date | undefined, hasOrders: boolean, now = new Date()) {
+    if (usedAt) return { wallet_status: "used" as const, used_at: new Date(usedAt).toISOString() }
+    if (!p || isOver(p, now)) return { wallet_status: "expired" as const, used_at: null }
+    if (p.metadata?.first_order_only && hasOrders) return { wallet_status: "first_order_passed" as const, used_at: null }
+    return { wallet_status: collected ? ("claimed" as const) : ("available" as const), used_at: null }
+  }
+
+  /**
+   * The promotions this buyer has used, from their orders that weren't
+   * cancelled: a collected voucher or a code typed at checkout. With the
+   * first time each was used.
+   */
+  async usedPromotions(customerId: string): Promise<Map<string, Date>> {
+    const knex = this.container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+    const { rows } = await knex.raw(
+      `SELECT u.promotion_id, MIN(u.created_at) AS used_at FROM (
+         SELECT adj.promotion_id, o.created_at
+           FROM "order" o
+           JOIN order_item oi ON oi.order_id = o.id AND oi.version = o.version AND oi.deleted_at IS NULL
+           JOIN order_line_item_adjustment adj ON adj.item_id = oi.item_id AND adj.deleted_at IS NULL
+          WHERE o.customer_id = ? AND o.status <> 'canceled' AND o.deleted_at IS NULL AND adj.promotion_id IS NOT NULL
+         UNION ALL
+         SELECT sadj.promotion_id, o.created_at
+           FROM "order" o
+           JOIN order_shipping os ON os.order_id = o.id AND os.version = o.version AND os.deleted_at IS NULL
+           JOIN order_shipping_method_adjustment sadj ON sadj.shipping_method_id = os.shipping_method_id AND sadj.deleted_at IS NULL
+          WHERE o.customer_id = ? AND o.status <> 'canceled' AND o.deleted_at IS NULL AND sadj.promotion_id IS NOT NULL
+       ) u GROUP BY u.promotion_id`,
+      [customerId, customerId]
+    )
+    return new Map(rows.map((r: any) => [r.promotion_id, new Date(r.used_at)]))
   }
 
   /** Ensure the customer_voucher table exists (idempotent, called before any table access) */
@@ -153,35 +205,37 @@ export default class VoucherService {
   /** List collected vouchers enriched with promotion details */
   async listMyVouchers(customerId: string): Promise<PromotionWithVoucher[]> {
     const collected = await this.listCollectedVouchers(customerId)
-    if (collected.length === 0) return []
+    const used = await this.usedPromotions(customerId)
+    // Claimed ones, and any used straight from a code typed at checkout
+    const ids = [...new Set([...collected.map((cv) => cv.promotion_id), ...used.keys()])]
+    if (!ids.length) return []
 
     const promotionService = this.container.resolve(Modules.PROMOTION)
-    const promotionIds = collected.map((cv) => cv.promotion_id)
-
     const promotions = await this.withMetadata(
-      await promotionService.listPromotions(
-        { id: promotionIds },
-        { take: promotionIds.length, relations: ["application_method", "rules", "rules.values"] }
-      )
+      await promotionService.listPromotions({ id: ids }, { take: ids.length, relations: RELATIONS })
     )
-
     const promoMap = new Map(promotions.map((p: any) => [p.id, p]))
+    const collectedMap = new Map(collected.map((cv) => [cv.promotion_id, cv]))
+    const knex = this.container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+    const hasOrders = (await knex.raw(`SELECT 1 FROM "order" WHERE customer_id = ? AND status NOT IN ('canceled', 'archived') LIMIT 1`, [customerId])).rows.length > 0
 
-    return collected.map((cv) => {
-      const promo = promoMap.get(cv.promotion_id) as any
-      if (!promo) {
-        return {
-          id: cv.promotion_id,
-          code: cv.promotion_code,
-          type: "standard",
-          discount_label: "Voucher",
-          scope: "platform" as const,
-          is_collected: true,
-          collected_voucher_id: cv.id,
-          expires_at: cv.expires_at,
-        }
-      }
-      return this.formatPromotion(promo, cv)
+    return ids.map((id) => {
+      const promo = promoMap.get(id) as any
+      const cv = collectedMap.get(id)
+      const base = promo
+        ? this.formatPromotion(promo, cv)
+        : {
+            // Deleted since: what we kept when it was claimed
+            id,
+            code: cv?.promotion_code ?? "",
+            type: "standard",
+            discount_label: "Voucher",
+            scope: "platform" as const,
+            is_collected: !!cv,
+            collected_voucher_id: cv?.id,
+            expires_at: cv?.expires_at ?? null,
+          }
+      return { ...base, ...this.walletStatus(promo, !!cv, used.get(id), hasOrders) }
     })
   }
 
@@ -300,7 +354,7 @@ export default class VoucherService {
       scope: isSellerScoped ? "seller" : "platform",
       seller_id: meta.seller_id,
       seller_name: meta.seller_name,
-      expires_at: p.ends_at || null,
+      expires_at: p.ends_at || p.campaign?.ends_at || null,
       is_collected: !!collected,
       collected_voucher_id: collected?.id,
       metadata: p.metadata,
