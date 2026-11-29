@@ -9,6 +9,7 @@ import {
   Textarea,
   toast,
 } from "@medusajs/ui"
+import { SidebarCards } from "./sidebar-cards"
 import { useHeroSettings, useUpdateHeroSettings, useTrendingProducts, type HeroSettings, type TrendingProduct } from "../../hooks/api/site-settings"
 
 const DEFAULTS: HeroSettings = {
@@ -164,7 +165,7 @@ export const StoreFront = () => {
             Store Front
           </Heading>
           <Text className="text-ui-fg-muted mt-1">
-            Control what appears on the home page hero section.
+            Control what appears on the home page hero: the main card, the featured product and the two sidebar cards.
           </Text>
           {updatedAt && (
             <Text size="small" className="text-ui-fg-muted mt-0.5">
@@ -295,37 +296,8 @@ export const StoreFront = () => {
         </div>
       </Container>
 
-      {/* Sidebar Promo Cards */}
-      <Container className="divide-y p-0">
-        <div className="px-6 py-4">
-          <Heading level="h2" className="text-base font-semibold">Sidebar Promo Cards</Heading>
-          <Text size="small" className="text-ui-fg-muted">
-            Pin a specific promotion or campaign to the sidebar cards. Leave blank to auto-show the first active one.
-          </Text>
-        </div>
-        <div className="px-6 py-2">
-          <FieldRow
-            label="Welcome offer code"
-            hint='Yellow card — enter a promotion code (e.g. HELLOMRTD). Leave blank to auto-pick the first active promo.'
-          >
-            <Input
-              value={form.welcome_promo_code}
-              onChange={(e) => set("welcome_promo_code", e.target.value)}
-              placeholder="e.g. HELLOMRTD"
-            />
-          </FieldRow>
-          <FieldRow
-            label="Featured campaign ID"
-            hint='Dark card — paste a Campaign ID from Promotions → Campaigns. Leave blank to auto-pick the first active campaign.'
-          >
-            <Input
-              value={form.featured_campaign_id}
-              onChange={(e) => set("featured_campaign_id", e.target.value)}
-              placeholder="procamp_xxxxxxxxxxxx"
-            />
-          </FieldRow>
-        </div>
-      </Container>
+      {/* Sidebar cards: welcome offer and festival */}
+      <SidebarCards form={form} set={set} />
     </div>
   )
 }

@@ -43,11 +43,33 @@ export interface HeroSiteSettings {
   sellers_count?: string
 }
 
+/** The yellow card, worded from the admin's Store Front; null when hidden or no promotion runs. */
+export interface HeroWelcomeCard {
+  eyebrow: string
+  title: string
+  note: string
+  code: string
+  button_label: string
+  link: string
+}
+
+/** The dark card: a campaign or the admin's own text; null when hidden. */
+export interface HeroFestivalCard {
+  eyebrow: string
+  headline: string
+  button_label: string
+  link: string
+  ends_at: string | null
+  campaign_id: string | null
+}
+
 export interface HeroContent {
   welcome_promo: HeroWelcomePromo | null
   featured_campaign: HeroFeaturedCampaign | null
   site_settings: HeroSiteSettings
   sellers_count: string | null
+  /** Absent from an older backend: the hero then works it out as before */
+  cards?: { welcome: HeroWelcomeCard | null; festival: HeroFestivalCard | null }
 }
 
 export async function getHeroContent(): Promise<HeroContent> {

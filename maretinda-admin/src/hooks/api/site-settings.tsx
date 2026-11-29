@@ -14,6 +14,20 @@ export interface HeroSettings {
   // sidebar promo card controls
   welcome_promo_code: string
   featured_campaign_id: string
+  /** Yellow card: "auto" (pinned or first active promotion) | "promo" (that code only) | "off" */
+  welcome_mode?: string
+  welcome_eyebrow?: string
+  welcome_title?: string
+  welcome_note?: string
+  welcome_button_label?: string
+  welcome_link?: string
+  /** Dark card: "auto" (pinned or first active campaign, else the text) | "campaign" | "custom" | "off" */
+  festival_mode?: string
+  festival_eyebrow?: string
+  festival_headline?: string
+  festival_button_label?: string
+  festival_link?: string
+  festival_ends_at?: string
 }
 
 export const siteSettingsQueryKeys = queryKeysFactory('site-settings')
