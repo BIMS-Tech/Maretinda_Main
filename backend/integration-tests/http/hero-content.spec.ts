@@ -1,6 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import { applyCustomMigrations, createPublishableKey, createSeller, pgOf } from "../helpers"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { applyCustomMigrations, bearer, createAdmin, createPublishableKey, createSeller, pgOf } from "../helpers"
 
 jest.setTimeout(300 * 1000)
 
@@ -66,7 +66,7 @@ medusaIntegrationTestRunner({
       })
 
       it("the welcome card shows the chosen promotion, worded as the admin wrote it", async () => {
-        await promotions().createPromotions([
+        const [welcome] = await promotions().createPromotions([
           {
             code: "WELCOME200",
             type: "standard",
@@ -75,6 +75,12 @@ medusaIntegrationTestRunner({
             rules: [{ attribute: "subtotal", operator: "gte", values: ["1500"] }],
           },
         ])
+        // Not first-order only yet: the card says so
+        expect((await hero({ welcome_mode: "promo", welcome_promo_code: "WELCOME200" })).welcome.note).toBe("orders over ₱1,500")
+        await pgOf(getContainer())("promotion_metadata")
+          .insert({ promotion_id: welcome.id, metadata: JSON.stringify({ first_order_only: true }), updated_at: new Date() })
+          .onConflict("promotion_id")
+          .merge()
         expect((await hero({ welcome_mode: "promo", welcome_promo_code: "WELCOME200" })).welcome).toEqual({
           eyebrow: "Welcome offer",
           title: "₱200 off",
@@ -90,6 +96,17 @@ medusaIntegrationTestRunner({
           welcome_link: "javascript:alert(1)",
         })
         expect(worded.welcome).toMatchObject({ eyebrow: "Payday treat", note: "on orders over ₱1,500", code: "WELCOME200", link: "/vouchers" })
+        // A shop's own code is never the platform's welcome offer
+        const { seller } = await createSeller(getContainer())
+        const [shopPromo] = await promotions().createPromotions([
+          { code: "SHOP10", type: "standard", status: "active", application_method: { type: "percentage", value: 10, target_type: "items", allocation: "each", max_quantity: 1 } },
+        ])
+        await getContainer().resolve(ContainerRegistrationKeys.LINK).create({ seller: { seller_id: seller.id }, [Modules.PROMOTION]: { promotion_id: shopPromo.id } })
+        expect((await hero({ welcome_mode: "promo", welcome_promo_code: "SHOP10" })).welcome).toBeNull()
+        const admin = await createAdmin(getContainer())
+        const listed = await api.get("/admin/platform-promotions", { headers: bearer(admin.token) })
+        expect(listed.data.promotions.map((p: any) => p.code)).toEqual(["WELCOME200"])
+        expect(listed.data.promotions[0]).toMatchObject({ discount_label: "₱200 off", min_order: 1500, first_order_only: true })
         // A code that doesn't exist (or ended) is never advertised; and the card can be switched off
         expect((await hero({ welcome_mode: "promo", welcome_promo_code: "GONE" })).welcome).toBeNull()
         expect((await hero({ welcome_mode: "off" })).welcome).toBeNull()

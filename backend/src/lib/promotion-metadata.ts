@@ -92,3 +92,16 @@ export async function storedPromoCodes(pg: any, codes: string[]): Promise<string
   const byUpper = new Map<string, string>(rows.map((r: any) => [r.code.toUpperCase(), r.code]))
   return wanted.map((c) => byUpper.get(c.toUpperCase()) ?? c)
 }
+
+/**
+ * Maretinda's own promotions: not linked to a shop. Medusa's promotions carry
+ * no metadata, so a filter on p.metadata let a shop's code through as the
+ * home page's "Welcome offer". Returns them with their metadata attached.
+ */
+export async function platformPromotions(pg: any, promotions: any[]) {
+  const ids = promotions.map((p) => p.id)
+  const [metadata, sellers] = await Promise.all([metadataForPromotions(pg, ids), sellersOfPromotions(pg, ids)])
+  return promotions
+    .filter((p) => !sellers.has(p.id) && !metadata.get(p.id)?.seller_id && metadata.get(p.id)?.scope !== "seller")
+    .map((p) => ({ ...p, metadata: metadata.get(p.id) ?? {} }))
+}

@@ -2,6 +2,7 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework"
 import { ContainerRegistrationKeys, Modules, QueryContext } from "@medusajs/framework/utils"
 import VoucherService from "../../../services/voucher"
 import FlashSaleService from "../../../services/flash-sale"
+import { platformPromotions } from "../../../lib/promotion-metadata"
 
 /**
  * Effective + original price (in pesos) for a single variant. Prefers Medusa's
@@ -182,7 +183,10 @@ type Settings = Record<string, any>
 export function welcomeCard(settings: Settings, promo: Record<string, any> | null) {
   const mode = settings.welcome_mode ?? (settings.welcome_promo_code ? "promo" : "auto")
   if (mode === "off" || !promo) return null
-  const note = text(settings.welcome_note) || (promo.min_order ? `first order over ₱${Number(promo.min_order).toLocaleString("en-PH")}` : "")
+  // Only says "first order" when the promotion really is first-order only
+  const first = !!promo.metadata?.first_order_only
+  const min = promo.min_order ? `₱${Number(promo.min_order).toLocaleString("en-PH")}` : ""
+  const note = text(settings.welcome_note) || (min ? `${first ? "first order" : "orders"} over ${min}` : first ? "on your first order" : "")
   return {
     eyebrow: text(settings.welcome_eyebrow, 40) || CARD_DEFAULTS.welcome_eyebrow,
     title: text(settings.welcome_title, 40) || promo.discount_label,
@@ -266,9 +270,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       { take: 200, relations: ["application_method", "rules", "rules.values"] }
     ) as any[]
 
-    const platformPromos = allActive.filter(
-      (p) => !p.metadata?.seller_id && p.metadata?.scope !== "seller"
-    )
+    const platformPromos = (await platformPromotions(knex, allActive)).filter((p: any) => p.code)
 
     let welcomeRaw: any = null
     if (pinnedCode) {
