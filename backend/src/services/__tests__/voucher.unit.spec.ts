@@ -163,10 +163,13 @@ describe("VoucherService.listAvailablePromotions", () => {
     ).toEqual(["p_first"])
   })
 
-  it("hides first-order vouchers from customers who have ordered", async () => {
+  it("lists first-order vouchers to customers who have ordered, as not applicable", async () => {
     const { service } = setup({ promotions: [platform, firstOrder], customerHasOrders: true, linkRows: firstOrderRows })
-    const ids = (await service.listAvailablePromotions("cus_returning")).map((p) => p.id)
-    expect(ids).toEqual(["p_platform"])
+    const list = await service.listAvailablePromotions("cus_returning")
+    expect(list.map((p) => [p.id, p.wallet_status])).toEqual([
+      ["p_platform", "available"],
+      [firstOrder.id, "first_order_passed"],
+    ])
   })
 
   it("marks promotions the customer already collected", async () => {
