@@ -17,6 +17,13 @@ set +a
 : "${R2_SECRET_ACCESS_KEY:?set R2_SECRET_ACCESS_KEY in .env}"
 : "${R2_BUCKET:?set R2_BUCKET in .env}"
 
+# BACKUP_PING_URL is a heartbeat check (healthchecks.io): pinged after each
+# good backup, and at <url>/fail as soon as a step fails, so a missed or
+# broken backup raises an alert instead of going unnoticed
+if [ -n "${BACKUP_PING_URL:-}" ]; then
+  trap 'curl -fsS -m 10 --retry 3 "$BACKUP_PING_URL/fail" > /dev/null || true' ERR
+fi
+
 DIR=/var/backups/maretinda
 NAME="medusa-$(date -u +%Y%m%dT%H%M%SZ).dump"
 mkdir -p "$DIR"

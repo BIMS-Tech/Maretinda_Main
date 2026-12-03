@@ -1,33 +1,110 @@
-name: Deploy backend to test (Oracle)
+name: Deploy to test (Oracle + Cloudflare Pages)
 
-# Pushes to `main` rebuild the test backend at test-api.maretinda.com. The
-# test store, seller and admin panels are on Vercel and point at it.
-# Replaces backend-deploy.yml (Cloud Run in the maretinda-test GCP project,
-# gone since Oct 2026).
+# Pushes to `main` update the test environment:
+#   - backend and storefront run on the Oracle Cloud test server
+#     (test-api.maretinda.com, teststore.maretinda.com)
+#   - admin and seller panels are static builds on Cloudflare Pages
+#     (testadmin.maretinda.com, testseller.maretinda.com)
+# Only what changed is rebuilt. Replaces backend-deploy.yml (Cloud Run in the
+# maretinda-test GCP project, gone since Oct 2026) and the Vercel test apps.
 #
 # The test server is an Oracle Cloud Always Free Ampere VM, which is ARM, so
-# the image is built on the server itself; building ARM on GitHub's x86
-# runners needs slow emulation. Only backend/ is sent (git archive), so the
-# server needs no repository access and there is no registry.
+# its images are built on the server itself; building ARM on GitHub's x86
+# runners needs slow emulation. Only the app's folder is sent (git archive),
+# so the server needs no repository access and there is no registry.
 #
 # Manual runs always work. Pushes deploy once the repository variable
-# TEST_DEPLOY_ENABLED is "true", so `main` stays green until the server exists.
+# TEST_DEPLOY_ENABLED is "true". Rebuilding the server: deploy/README.md.
 on:
   push:
     branches: [main]
     paths:
       - "backend/**"
+      - "maretinda-store/**"
+      - "maretinda-admin/**"
+      - "maretinda-seller/**"
       - "deploy/**"
       - ".github/workflows/deploy-test.yml"
   workflow_dispatch:
+    inputs:
+      services:
+        description: "What to deploy"
+        type: choice
+        options: [all, backend, store, admin, seller, panels, server-config]
+        default: all
 
 concurrency:
   group: test-deploy
   cancel-in-progress: false
 
+env:
+  API_URL: https://test-api.maretinda.com
+  STORE_URL: https://teststore.maretinda.com
+  # Test runs on a scrubbed copy of production, so production's publishable key is valid there
+  PUBLISHABLE_KEY: pk_5d82a686fb7066bf78c6f23c1910f2f279d818dddf4fe349e04e266508a95b27
+
 jobs:
-  backend:
+  changes:
     if: ${{ github.event_name == 'workflow_dispatch' || vars.TEST_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    outputs:
+      config: ${{ steps.pick.outputs.config }}
+      backend: ${{ steps.pick.outputs.backend }}
+      store: ${{ steps.pick.outputs.store }}
+      admin: ${{ steps.pick.outputs.admin }}
+      seller: ${{ steps.pick.outputs.seller }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: ${{ github.event_name == 'push' }}
+        with:
+          base: ${{ github.event.before }}
+          filters: |
+            config:
+              - 'deploy/**'
+              - '.github/workflows/deploy-test.yml'
+            backend:
+              - 'backend/**'
+            store:
+              - 'maretinda-store/**'
+            admin:
+              - 'maretinda-admin/**'
+            seller:
+              - 'maretinda-seller/**'
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          SELECTED: ${{ github.event.inputs.services }}
+          F_CONFIG: ${{ steps.filter.outputs.config }}
+          F_BACKEND: ${{ steps.filter.outputs.backend }}
+          F_STORE: ${{ steps.filter.outputs.store }}
+          F_ADMIN: ${{ steps.filter.outputs.admin }}
+          F_SELLER: ${{ steps.filter.outputs.seller }}
+        run: |
+          for s in config backend store admin seller; do
+            if [ "$EVENT" = workflow_dispatch ]; then
+              name=$s; [ "$s" = config ] && name=server-config
+              # Server deploys always sync the compose files first
+              if [ "$SELECTED" = all ] || [ "$SELECTED" = "$name" ] \
+                || { [ "$SELECTED" = panels ] && { [ "$s" = admin ] || [ "$s" = seller ]; }; } \
+                || { [ "$s" = config ] && { [ "$SELECTED" = backend ] || [ "$SELECTED" = store ]; }; }; then
+                v=true
+              else
+                v=false
+              fi
+            else
+              var="F_${s^^}"; v=${!var:-false}
+              # A backend or store release needs the current compose files on the server
+              if [ "$s" = config ] && { [ "$F_BACKEND" = true ] || [ "$F_STORE" = true ]; }; then v=true; fi
+            fi
+            echo "$s=$v" >> "$GITHUB_OUTPUT"
+          done
+
+  # ── Compose file, Caddyfile and scripts → /opt/maretinda ────────────────
+  config:
+    needs: changes
+    if: ${{ needs.changes.outputs.config == 'true' }}
     runs-on: ubuntu-latest
     env:
       HOST: ${{ secrets.TEST_HOST }}
@@ -45,22 +122,157 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
       - name: Sync server config
         run: |
-          # No --delete: .env, backend.env and certs/ exist only on the server
+          # No --delete: .env, backend.env, store.env and certs/ exist only on the server
           rsync -rlt --exclude README.md --exclude '*.example' --exclude .gitignore \
             --exclude gcp-export deploy/ "deploy@$HOST:/opt/maretinda/"
+          # The Caddyfile is a single-file mount: when it changed, validate the
+          # new one and recreate Caddy so the container sees it (see deploy-do.yml)
           ssh "deploy@$HOST" 'cd /opt/maretinda && chmod +x scripts/*.sh \
             && docker compose up -d --wait postgres redis \
             && if [ -f certs/origin.pem ] && [ -f certs/origin.key ]; then \
                  docker compose up -d caddy \
-                 && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile; \
+                 && if docker compose exec -T caddy cat /etc/caddy/Caddyfile | cmp -s - Caddyfile; then \
+                      docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile; \
+                    else \
+                      docker compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile \
+                      && docker compose up -d --force-recreate caddy; \
+                    fi; \
                else \
                  echo "::warning::certs/origin.pem or origin.key missing on the server, Caddy not started"; \
                fi'
+
+  # ── Backend: build on the server → migrate → swap ───────────────────────
+  backend:
+    needs: [changes, config]
+    if: ${{ !cancelled() && needs.changes.outputs.backend == 'true' && needs.config.result != 'failure' }}
+    runs-on: ubuntu-latest
+    env:
+      HOST: ${{ secrets.TEST_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: SSH access
+        env:
+          SSH_KEY: ${{ secrets.DO_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.TEST_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
       - name: Build on the server
         run: |
           git archive --format=tar HEAD backend \
-            | ssh "deploy@$HOST" 'rm -rf ~/build && mkdir -p ~/build && tar -x -C ~/build'
+            | ssh "deploy@$HOST" 'rm -rf ~/build/backend && mkdir -p ~/build && tar -x -C ~/build'
           # The server's layer cache makes rebuilds after the first one quick
           ssh "deploy@$HOST" "docker build -t maretinda/backend:$GITHUB_SHA ~/build/backend"
       - name: Release
         run: ssh "deploy@$HOST" "/opt/maretinda/scripts/release.sh backend $GITHUB_SHA"
+
+  # ── Storefront (Next.js SSR): build on the server → swap ────────────────
+  # Served at teststore.maretinda.com once the server's .env has
+  # STORE_DOMAIN=teststore.maretinda.com (deploy/README.md, test server).
+  store:
+    needs: [changes, config]
+    if: ${{ !cancelled() && needs.changes.outputs.store == 'true' && needs.config.result != 'failure' }}
+    runs-on: ubuntu-latest
+    env:
+      HOST: ${{ secrets.TEST_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: SSH access
+        env:
+          SSH_KEY: ${{ secrets.DO_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.TEST_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Build on the server
+        env:
+          TURNSTILE_SITE_KEY: ${{ vars.TEST_TURNSTILE_SITE_KEY }}
+        run: |
+          git archive --format=tar HEAD maretinda-store \
+            | ssh "deploy@$HOST" 'rm -rf ~/build/maretinda-store && mkdir -p ~/build && tar -x -C ~/build'
+          ssh "deploy@$HOST" "docker build -t maretinda/store:$GITHUB_SHA \
+            --build-arg NEXT_PUBLIC_MEDUSA_BACKEND_URL=$API_URL \
+            --build-arg MEDUSA_BACKEND_URL=$API_URL \
+            --build-arg NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$PUBLISHABLE_KEY \
+            --build-arg NEXT_PUBLIC_BASE_URL=$STORE_URL \
+            --build-arg NEXT_PUBLIC_DEFAULT_REGION=ph \
+            --build-arg NEXT_PUBLIC_SITE_NAME=Maretinda \
+            --build-arg NEXT_PUBLIC_GIYAPAY_SANDBOX_MODE=true \
+            --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=$TURNSTILE_SITE_KEY \
+            ~/build/maretinda-store"
+      - name: Release
+        run: ssh "deploy@$HOST" "/opt/maretinda/scripts/release.sh store $GITHUB_SHA"
+
+  # ── Admin panel (static) → Cloudflare Pages ─────────────────────────────
+  admin:
+    needs: changes
+    if: ${{ needs.changes.outputs.admin == 'true' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: maretinda-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: maretinda-admin/yarn.lock
+      - run: yarn install --frozen-lockfile
+      - run: yarn build:preview
+        env:
+          VITE_MEDUSA_BACKEND_URL: ${{ env.API_URL }}
+          VITE_MEDUSA_STOREFRONT_URL: ${{ env.STORE_URL }}
+          VITE_MEDUSA_BASE: /
+          VITE_MEDUSA_B2B_PANEL: "true"
+      # Creates the Pages project on the first deploy; fails harmlessly once it exists
+      - uses: cloudflare/wrangler-action@v3
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create maretinda-admin-test --production-branch=main
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy maretinda-admin/dist --project-name=maretinda-admin-test --branch=main
+
+  # ── Seller panel (static) → Cloudflare Pages ────────────────────────────
+  seller:
+    needs: changes
+    if: ${{ needs.changes.outputs.seller == 'true' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: maretinda-seller
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: maretinda-seller/yarn.lock
+      - run: yarn install --frozen-lockfile
+      - run: yarn build:preview
+        env:
+          VITE_MEDUSA_BACKEND_URL: ${{ env.API_URL }}
+          VITE_MEDUSA_STOREFRONT_URL: ${{ env.STORE_URL }}
+          VITE_MEDUSA_BASE: /
+          VITE_MEDUSA_B2B_PANEL: "false"
+          VITE_PUBLISHABLE_API_KEY: ${{ env.PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TEST_TURNSTILE_SITE_KEY }}
+      # Creates the Pages project on the first deploy; fails harmlessly once it exists
+      - uses: cloudflare/wrangler-action@v3
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create maretinda-seller-test --production-branch=main
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy maretinda-seller/dist --project-name=maretinda-seller-test --branch=main
