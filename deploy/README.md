@@ -259,6 +259,86 @@ working (Resend), so check that first.
 - Everything in `maretinda-media` is public by URL — including seller application documents (permits, BIR certificates), exactly as on GCS before. Moving those to a private bucket with signed URLs is a worthwhile follow-up.
 - One server: if it is down, the site is down. That is the trade for the price at this stage.
 
+### Alerts: site down, backup missed
+
+Both are free and live outside our servers, so they still alert when a server is gone.
+
+- **Uptime** ([UptimeRobot](https://uptimerobot.com), free plan, 5-minute checks,
+  email alerts). Monitors: `https://api.maretinda.com/health` (keyword `OK`),
+  `https://maretinda.com/ph`, `https://seller.maretinda.com`,
+  `https://admin.maretinda.com`, and `https://test-api.maretinda.com/health`
+  (test, so you also hear if Oracle stops the test server).
+- **Backup heartbeat** ([Healthchecks.io](https://healthchecks.io), free
+  Hobbyist plan). One check, period **1 day**, grace **2 hours**. Put its ping
+  URL in the droplet's `/opt/maretinda/.env` as
+  `BACKUP_PING_URL=https://hc-ping.com/<uuid>`. `backup-db.sh` pings it after
+  each good backup and pings `<url>/fail` as soon as a step fails; a night with
+  no ping at all also alerts. Test it once with
+  `ssh deploy@<droplet> /opt/maretinda/scripts/backup-db.sh`.
+
+## Test server (Oracle Cloud)
+
+Oracle Cloud Always Free, Ampere A1 (Arm), 4 OCPU / 24 GB, Singapore, instance
+`maretinda-test`. It runs the backend (test-api.maretinda.com) and the
+storefront (teststore.maretinda.com) from the same Compose file as production.
+The admin and seller panels are the Cloudflare Pages projects
+`maretinda-admin-test` and `maretinda-seller-test` (testadmin., testseller.).
+Pushes to `main` deploy all of it (`.github/workflows/deploy-test.yml`); images
+are built on the server because it is Arm.
+
+Its data is a copy of production with every customer and seller email, phone,
+address and bank detail replaced (`scripts/scrub-test-data.sql`). It shares
+production's media bucket: never use the upload-delete routes there.
+
+**Oracle may stop it.** Oracle reclaims Always Free instances that look idle
+for 7 days (CPU, network and, on A1, memory all under 20%; see
+[Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm)).
+The test-api uptime monitor tells you when that happens.
+
+1. **Stopped:** Oracle console → Compute → Instances → `maretinda-test` →
+   **Start**. The disk is kept, so everything comes back as it was. Check
+   `curl https://test-api.maretinda.com/health`.
+2. **Gone** (instance deleted), rebuild it, about an hour:
+   1. Create an instance in the Singapore home region: shape
+      `VM.Standard.A1.Flex` with 4 OCPU / 24 GB, image Ubuntu 24.04, your SSH
+      key, in VCN `maretinda-vcn` / `public-subnet` with a public IP. The
+      subnet's security list must allow 22, 80 and 443 in. If the VCN is gone
+      too, build it by hand (the instance wizard's quick VCN can't give a public
+      IP): VCN, internet gateway, route `0.0.0.0/0` → gateway, public subnet
+      `10.0.0.0/24`, those three ingress rules.
+   2. `scp deploy/scripts/bootstrap-server.sh ubuntu@<ip>:` then
+      `ssh ubuntu@<ip> sudo MARETINDA_ENV=test bash bootstrap-server.sh`
+      (opens Oracle's iptables, makes the `deploy` user, no backup cron).
+   3. Add the CI key to `/home/deploy/.ssh/authorized_keys` (the public half of
+      the `DO_SSH_KEY` secret, comment `github-actions@maretinda`).
+   4. Secrets: on your laptop, with a copy of production's backend.env,
+      `python3 deploy/scripts/make-test-env.py prod-backend.env out/` and copy
+      `out/backend.env` and `out/store.env` to `/opt/maretinda/`. Create
+      `/opt/maretinda/.env`:
+      ```
+      API_DOMAIN=test-api.maretinda.com
+      STORE_DOMAIN=teststore.maretinda.com
+      POSTGRES_USER=medusa_app
+      POSTGRES_PASSWORD=<new random>
+      POSTGRES_DB=medusa
+      ```
+      Copy `certs/origin.pem` and `certs/origin.key` from the droplet (the same
+      Cloudflare origin certificate covers `*.maretinda.com`). `chmod 600` all of them.
+   5. Cloudflare DNS: point the `test-api` and `teststore` A records (proxied)
+      at the new IP.
+   6. GitHub → Settings → Secrets → Actions: set `TEST_HOST` to the new IP and
+      `TEST_SSH_KNOWN_HOSTS` to the output of `ssh-keyscan <ip>`.
+   7. Data: copy last night's backup from the droplet
+      (`/var/backups/maretinda/medusa-*.dump`) to the test server, then
+      `ssh deploy@<ip> 'cd /opt/maretinda && scripts/refresh-test-data.sh ~/<file>.dump'`.
+      It refuses to run unless `.env` names a test-* API domain, then restores,
+      scrubs, migrates and starts the backend. Delete the dump
+      afterwards: it is unscrubbed.
+   8. Actions → **Deploy to test** → Run workflow → `all`.
+
+Keep copies of the test `.env`, `backend.env` and `store.env` in the team's
+password manager; they exist only on the server.
+
 ## Scaling
 
 | Stage | When | Change |
