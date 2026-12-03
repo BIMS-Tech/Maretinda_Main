@@ -16,6 +16,12 @@ export interface ChatConversation {
   unread_admin: number
   created_at: string
   updated_at: string
+  // Joined by getConversations for the inbox
+  seller_name?: string
+  seller_handle?: string | null
+  customer_name?: string
+  last_message_body?: string | null
+  last_message_role?: string | null
 }
 
 export interface ChatMessage {
@@ -119,15 +125,32 @@ export class ChatService {
         if (filters.customer_id) base = base.where("customer_id", filters.customer_id)
       }
 
+      // Admins see a buyer's full name or email; a seller sees "Maria S.",
+      // never the buyer's email address
+      const customerName = is_admin
+        ? `COALESCE(NULLIF(TRIM(CONCAT(c.first_name, ' ', c.last_name)), ''), c.email, 'Customer')`
+        : `COALESCE(NULLIF(TRIM(CONCAT(c.first_name, ' ', LEFT(c.last_name, 1), CASE WHEN COALESCE(c.last_name, '') <> '' THEN '.' END)), ''), 'Customer')`
+
       const countResult = await base.clone().count("chat_conversation.id as count")
       const rows = await base.clone()
         .select(
           "chat_conversation.*",
           this.knex.raw(`COALESCE(s.name, 'seller') as seller_name`),
-          this.knex.raw(`COALESCE(NULLIF(TRIM(CONCAT(c.first_name, ' ', c.last_name)), ''), c.email, 'Customer') as customer_name`)
+          "s.handle as seller_handle",
+          this.knex.raw(`${customerName} as customer_name`),
+          // The inbox shows the latest message under each conversation
+          "lm.body as last_message_body",
+          "lm.sender_role as last_message_role"
         )
         .leftJoin("seller as s", "s.id", "chat_conversation.seller_id")
         .leftJoin("customer as c", "c.id", "chat_conversation.customer_id")
+        .joinRaw(
+          `LEFT JOIN LATERAL (
+             SELECT m.body, m.sender_role FROM chat_message m
+             WHERE m.conversation_id = chat_conversation.id
+             ORDER BY m.created_at DESC LIMIT 1
+           ) lm ON true`
+        )
         .orderByRaw("chat_conversation.last_message_at desc nulls last")
         .orderBy("chat_conversation.created_at", "desc")
         .limit(limit)
@@ -215,6 +238,10 @@ export class ChatService {
 
   // ─── Messages ─────────────────────────────────────────────────────────
 
+  /**
+   * The newest `limit` messages, oldest first. `offset` counts back from the
+   * newest message, so offset = messages already shown loads earlier ones.
+   */
   async getMessages(
     conversationId: string,
     limit = 50,
@@ -227,11 +254,12 @@ export class ChatService {
 
       const rows = await this.knex("chat_message")
         .where("conversation_id", conversationId)
-        .orderBy("created_at", "asc")
+        .orderBy("created_at", "desc")
+        .orderBy("id", "desc")
         .limit(limit)
         .offset(offset)
 
-      return { messages: rows, count: Number(countResult[0]?.count ?? 0) }
+      return { messages: rows.reverse(), count: Number(countResult[0]?.count ?? 0) }
     } catch (err: any) {
       if (err?.code === "42P01") return { messages: [], count: 0 }
       throw err
