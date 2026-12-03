@@ -7,10 +7,6 @@ export default defineMiddlewares({
       middlewares: [authenticate("user", ["session", "bearer", "api-key"], { allowUnregistered: false })],
     },
     {
-      matcher: "/admin/talk-js*",
-      middlewares: [authenticate("user", ["session", "bearer", "api-key"], { allowUnregistered: false })],
-    },
-    {
       matcher: "/admin/settlement*",
       middlewares: [authenticate("user", ["session", "bearer", "api-key"], { allowUnregistered: false })],
     },
