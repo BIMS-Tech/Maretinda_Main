@@ -99,6 +99,30 @@ None of these touch the returns work, so they went live without it.
   admins get reset emails again (the panels' "Forgot password" sent nothing).
   Resets are limited to 5 an hour per email.
 
+## Cherry-picked to production on 4 December
+
+Everything on `main` except the returns work (and fixes that need it, such as
+f7e03128) went to production in branch `release-2026-12-04`.
+
+- **Chat on phones** (storefront and seller panel). Messages fills the screen
+  like a chat app: an inbox with each chat's last message, search and an
+  Unread filter, and a conversation grouped by day with the reply box pinned
+  to the bottom. The open chat is in the URL, so the back button returns to
+  the inbox. A seller sees a buyer as "Maria S.", never their email. Chats
+  longer than 50 messages opened on their oldest 50 and never showed the
+  newest; they open on the newest now, with "Load earlier messages".
+- **TalkJS removed.** Chat runs on Maretinda's own chat routes; the TalkJS
+  providers were empty and the store layouts fetched the customer on every
+  page only to pass it to them. The unused Algolia and TalkJS store build
+  settings and the dead GCP workflow (`prod-deploy.yml`) are gone too.
+- **Hero welcome and festival cards set in the admin** (3a61ce54, 981bd55b),
+  and **a buyer sees every voucher they claimed or used** (83c4e589).
+- **Test environment.** `main` also deploys the test storefront on the Oracle
+  server and the test admin and seller panels to Cloudflare Pages, replacing
+  Vercel once the domains are switched (`deploy/README.md` → Test server).
+  The backup script pings its heartbeat's `/fail` URL when a step fails.
+- Nothing to set on production for these. No migration.
+
 ## Before production
 
 1. Owner finalises the policy: deposit amount, processing fee
