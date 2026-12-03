@@ -8,7 +8,7 @@ import { sellersBelowDeposit } from "./seller-charges"
  * that changes what the shop sells or where it ships needs a plan.
  */
 const WORKS_WITHOUT_PLAN =
-  /^\/vendor\/(subscription|sellers|orders|returns|return-request|return-cases|return-evidence|shipping-orders|chat|talkjs|payouts|payout-account|invites\/accept|me|notifications)(\/|$)/
+  /^\/vendor\/(subscription|sellers|orders|returns|return-request|return-cases|return-evidence|shipping-orders|chat|payouts|payout-account|invites\/accept|me|notifications)(\/|$)/
 
 export const vendorRequestNeedsPlan = (method: string, path: string) =>
   method.toUpperCase() !== "GET" && !WORKS_WITHOUT_PLAN.test(path)
