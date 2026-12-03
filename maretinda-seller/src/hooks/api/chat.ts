@@ -15,6 +15,10 @@ export interface ChatConversation {
   unread_admin: number
   created_at: string
   updated_at: string
+  // "Maria S." — the backend never sends a buyer's email to a seller
+  customer_name?: string
+  last_message_body?: string | null
+  last_message_role?: string | null
 }
 
 export interface ChatMessage {
