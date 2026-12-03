@@ -16,14 +16,19 @@ function authHeaders(token: string) {
   }
 }
 
-// GET /api/chat/:id  → GET /store/chat/:id
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+// GET /api/chat/:id?offset=  → GET /store/chat/:id (offset loads earlier messages)
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
     const token = await getToken()
     if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
 
-    const res = await fetch(`${BACKEND}/store/chat/${id}`, {
+    const query = new URLSearchParams()
+    for (const key of ['offset', 'limit']) {
+      const value = req.nextUrl.searchParams.get(key)
+      if (value && /^\d+$/.test(value)) query.set(key, value)
+    }
+    const res = await fetch(`${BACKEND}/store/chat/${id}${query.size ? `?${query}` : ''}`, {
       headers: authHeaders(token),
       cache: 'no-store',
     })
