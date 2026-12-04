@@ -63,7 +63,12 @@ export function teamInviteEmail(invite: {
         : `You've been invited to a shop's ${BRAND_NAME} Seller Centre as ${role}.`,
       "Accept the invitation to choose your password. You'll sign in with this email address.",
     ],
-    button: { label: "Accept invitation", url: `${sellerPanelUrl()}/invite?token=${encodeURIComponent(invite.token)}` },
+    // The token holds only the invite id, so the address rides along to prefill the form:
+    // Mercur makes the member with the invited email, whatever the person signs up with
+    button: {
+      label: "Accept invitation",
+      url: `${sellerPanelUrl()}/invite?token=${encodeURIComponent(invite.token)}&email=${encodeURIComponent(invite.email)}`,
+    },
     note: expiryNote(invite.expires_at),
   }
 }

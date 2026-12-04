@@ -32,13 +32,14 @@ const CreateAccountSchema = z
     }
   })
 
-// TODO: Update to V2 format
+// Mercur signs shop team invites with just the invite id (plus iat/exp);
+// Medusa's admin invites also carry jti and email, which these don't
 type DecodedInvite = {
   id: string
-  jti: any
-  exp: string
+  exp: number
   iat: number
-  email: string
+  jti?: string
+  email?: string
 }
 
 export const Invite = () => {
@@ -193,7 +194,8 @@ const CreateView = ({
   const form = useForm<z.infer<typeof CreateAccountSchema>>({
     resolver: zodResolver(CreateAccountSchema),
     defaultValues: {
-      email: isFirstRun ? "" : invite.email || "",
+      // Team invite links carry the invited address (the token doesn't)
+      email: isFirstRun ? "" : invite.email || params.get("email") || "",
       first_name: "",
       last_name: "",
       password: "",
@@ -412,11 +414,13 @@ const SuccessView = () => {
 
 const InviteSchema = z.object({
   id: z.string(),
-  jti: z.string(),
   exp: z.number(),
   iat: z.number(),
+  jti: z.string().optional(),
+  email: z.string().optional(),
 })
 
+// An expired link is shown as invalid here rather than failing after the form
 const validateDecodedInvite = (decoded: any): decoded is DecodedInvite => {
-  return InviteSchema.safeParse(decoded).success
+  return InviteSchema.safeParse(decoded).success && decoded.exp * 1000 > Date.now()
 }
