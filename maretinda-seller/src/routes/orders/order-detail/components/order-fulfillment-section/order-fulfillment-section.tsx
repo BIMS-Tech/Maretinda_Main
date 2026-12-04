@@ -4,7 +4,6 @@ import {
   AdminOrderFulfillment,
   AdminOrderLineItem,
   HttpTypes,
-  OrderLineItemDTO,
 } from "@medusajs/types"
 import {
   Button,
@@ -55,9 +54,7 @@ const UnfulfilledItem = ({
   item,
   currencyCode,
 }: {
-  item: OrderLineItemDTO & {
-    variant: HttpTypes.AdminProductVariant
-  }
+  item: HttpTypes.AdminOrderLineItem
   currencyCode: string
 }) => {
   return (
@@ -83,7 +80,7 @@ const UnfulfilledItem = ({
             </div>
           )}
           <Text size="small">
-            {item.variant?.options.map((o) => o.value).join(" · ")}
+            {item.variant?.options?.map((o) => o.value).join(" · ")}
           </Text>
         </div>
       </div>
@@ -103,7 +100,7 @@ const UnfulfilledItem = ({
         </div>
         <div className="flex items-center justify-end">
           <Text size="small">
-            {getLocaleAmount(item.subtotal || 0, currencyCode)}
+            {getLocaleAmount(Number(item.subtotal || 0), currencyCode)}
           </Text>
         </div>
       </div>
@@ -210,7 +207,7 @@ const Fulfillment = ({
   const showLocation = !!fulfillment.location_id
 
   const isPickUpFulfillment =
-    fulfillment.shipping_option?.service_zone.fulfillment_set.type ===
+    fulfillment.shipping_option?.service_zone?.fulfillment_set?.type ===
     FulfillmentSetType.Pickup
 
   const { stock_location, isError, error } = useStockLocation(
@@ -355,7 +352,7 @@ const Fulfillment = ({
           {t("orders.fulfillment.itemsLabel")}
         </Text>
         <ul>
-          {fulfillment.items.map((f_item) => (
+          {(fulfillment.items ?? []).map((f_item: any) => (
             <li key={f_item.line_item_id}>
               <Text size="small" leading="compact">
                 {f_item.quantity}x {f_item.title}
@@ -399,7 +396,7 @@ const Fulfillment = ({
         <div>
           {fulfillment.labels && fulfillment.labels.length > 0 ? (
             <ul>
-              {fulfillment.labels.map((tlink) => {
+              {fulfillment.labels.map((tlink: any) => {
                 const hasUrl =
                   tlink.url && tlink.url.length > 0 && tlink.url !== "#"
 

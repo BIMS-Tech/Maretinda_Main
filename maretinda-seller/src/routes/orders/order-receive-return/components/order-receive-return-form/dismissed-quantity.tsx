@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { HeartBroken } from "@medusajs/icons"
 import { UseFormReturn } from "react-hook-form"
+import * as zod from "zod"
 import { useTranslation } from "react-i18next"
 
 import { AdminOrderLineItem } from "@medusajs/types"
@@ -19,7 +20,7 @@ type DismissedQuantityProps = {
   orderId: string
   index: number
   item: AdminOrderLineItem
-  form: UseFormReturn<typeof ReceiveReturnSchema>
+  form: UseFormReturn<zod.infer<typeof ReceiveReturnSchema>>
 }
 
 function DismissedQuantity({
@@ -48,22 +49,23 @@ function DismissedQuantity({
   )
 
   // quantities only for this return
-  const [receivedQuantity, dismissedQuantity] = useMemo(() => {
+  const [, dismissedQuantity] = useMemo(() => {
     const receivedAction = item.actions?.find(
-      (a) => a.action === "RECEIVE_RETURN_ITEM"
+      (a: any) => a.action === "RECEIVE_RETURN_ITEM"
     )
     const dismissedAction = item.actions?.find(
-      (a) => a.action === "RECEIVE_DAMAGED_RETURN_ITEM"
+      (a: any) => a.action === "RECEIVE_DAMAGED_RETURN_ITEM"
     )
 
-    return [receivedAction?.details.quantity, dismissedAction?.details.quantity]
+    type Details = { quantity?: number } | null | undefined
+    return [(receivedAction?.details as Details)?.quantity, (dismissedAction?.details as Details)?.quantity]
   }, [item])
 
   const onDismissedQuantityChanged = async (value: number | null) => {
     // TODO: if out of bounds prevent sending and notify user
 
     const action = item.actions?.find(
-      (a) => a.action === "RECEIVE_DAMAGED_RETURN_ITEM"
+      (a: any) => a.action === "RECEIVE_DAMAGED_RETURN_ITEM"
     )
 
     if (typeof value === "number" && value < 0) {
@@ -107,7 +109,7 @@ function DismissedQuantity({
         }
       }
     } catch (e) {
-      toast.error(e.message)
+      toast.error((e as Error).message)
     }
   }
 
@@ -137,7 +139,7 @@ function DismissedQuantity({
                       min={0}
                       max={item.quantity}
                       type="number"
-                      value={value}
+                      value={value ?? ""}
                       className="bg-ui-bg-field-component text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       onChange={(e) => {
                         const value =
@@ -150,7 +152,7 @@ function DismissedQuantity({
                       {...field}
                       onBlur={() => {
                         field.onBlur()
-                        onDismissedQuantityChanged(value)
+                        onDismissedQuantityChanged(value ?? null)
                       }}
                     />
                   </Form.Control>

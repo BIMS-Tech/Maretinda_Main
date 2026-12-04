@@ -4,11 +4,8 @@ import { useTranslation } from "react-i18next"
 import { useParams } from "react-router-dom"
 
 import { RouteDrawer } from "../../../components/modals"
-import { useCollections } from "../../../hooks/api/collections"
-import { useCustomerGroups } from "../../../hooks/api/customer-groups"
 import { useProductTypes } from "../../../hooks/api/product-types"
 import { useProducts } from "../../../hooks/api/products"
-import { useProductTags } from "../../../hooks/api/tags"
 import { useTaxRate } from "../../../hooks/api/tax-rates"
 import { TaxRateRuleReferenceType } from "../common/constants"
 import { TaxRegionTaxOverrideEditForm } from "./components/tax-region-tax-override-edit-form"
@@ -59,10 +56,7 @@ const useDefaultRulesValues = (
     [key in TaxRateRuleReferenceType]: string[]
   } = {
     [TaxRateRuleReferenceType.PRODUCT]: [],
-    [TaxRateRuleReferenceType.PRODUCT_COLLECTION]: [],
-    [TaxRateRuleReferenceType.PRODUCT_TAG]: [],
     [TaxRateRuleReferenceType.PRODUCT_TYPE]: [],
-    [TaxRateRuleReferenceType.CUSTOMER_GROUP]: [],
   }
 
   rules.forEach((rule) => {
@@ -82,26 +76,6 @@ const useDefaultRulesValues = (
         })),
     },
     {
-      ids: idsByReferenceType[TaxRateRuleReferenceType.PRODUCT_COLLECTION],
-      hook: useCollections,
-      key: TaxRateRuleReferenceType.PRODUCT_COLLECTION,
-      getResult: (result: HttpTypes.AdminCollectionListResponse) =>
-        result.collections.map((collection) => ({
-          label: collection.title!,
-          value: collection.id!,
-        })),
-    },
-    {
-      ids: idsByReferenceType[TaxRateRuleReferenceType.PRODUCT_TAG],
-      hook: useProductTags,
-      key: TaxRateRuleReferenceType.PRODUCT_TAG,
-      getResult: (result: any) =>
-        result.tags.map((tag: any) => ({
-          label: tag.value,
-          value: tag.id,
-        })),
-    },
-    {
       ids: idsByReferenceType[TaxRateRuleReferenceType.PRODUCT_TYPE],
       hook: useProductTypes,
       key: TaxRateRuleReferenceType.PRODUCT_TYPE,
@@ -109,20 +83,6 @@ const useDefaultRulesValues = (
         result.product_types.map((productType) => ({
           label: productType.value,
           value: productType.id,
-        })),
-    },
-    {
-      ids: idsByReferenceType[TaxRateRuleReferenceType.CUSTOMER_GROUP],
-      hook: useCustomerGroups,
-      key: TaxRateRuleReferenceType.CUSTOMER_GROUP,
-      getResult: (
-        result: HttpTypes.PaginatedResponse<{
-          customer_groups: HttpTypes.AdminCustomerGroup[]
-        }>
-      ) =>
-        result.customer_groups.map((customerGroup) => ({
-          label: customerGroup.name!,
-          value: customerGroup.id,
         })),
     },
   ]
@@ -157,7 +117,8 @@ const useDefaultRulesValues = (
     (acc, { key, getResult }, index) => ({
       ...acc,
       [key]: queryResults[index].enabled
-        ? getResult(queryResults[index].result)
+        // Each query's result goes to its own getResult; the array mixes them
+        ? getResult(queryResults[index].result as any)
         : [],
     }),
     {} as InitialRuleValues

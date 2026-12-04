@@ -10,7 +10,6 @@ import { RouteFocusModal, useRouteModal } from "../../../components/modals"
 import { KeyboundForm } from "../../../components/utilities/keybound-form"
 import {
   useUpdateProductVariant,
-  useUpdateProductVariantsBatch,
 } from "../../../hooks/api/products"
 import { useRegions } from "../../../hooks/api/regions"
 import { castNumber } from "../../../lib/cast-number"
@@ -51,7 +50,7 @@ export const PricingEdit = ({
       return {}
     }
 
-    return regions.reduce((acc, reg) => {
+    return regions.reduce<Record<string, string>>((acc, reg) => {
       acc[reg.id] = reg.currency_code
       return acc
     }, {})
@@ -81,7 +80,7 @@ export const PricingEdit = ({
 
   const handleSubmit = form.handleSubmit(async (values) => {
     const reqData = values.variants.map((variant, ind) => ({
-      ...variants[ind],
+      ...variants![ind],
       prices: Object.entries(variant.prices || {})
         .filter(
           ([_, value]) => value !== "" && typeof value !== "undefined" // deleted cells
@@ -98,7 +97,8 @@ export const PricingEdit = ({
 
           if (regionId) {
             existingId = variants?.[ind]?.prices?.find(
-              (p) => p.rules["region_id"] === regionId
+              // Currency prices have no rules; reading them crashed the save
+              (p) => p.rules?.["region_id"] === regionId
             )?.id
           } else {
             existingId = variants?.[ind]?.prices?.find(
@@ -119,7 +119,7 @@ export const PricingEdit = ({
         }),
     }))
 
-    const data = reqData[0]
+    const data: Record<string, any> = { ...reqData[0] }
 
     delete data["options"]
     delete data["product_id"]

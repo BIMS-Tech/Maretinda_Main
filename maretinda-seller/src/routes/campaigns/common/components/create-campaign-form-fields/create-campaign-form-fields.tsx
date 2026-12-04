@@ -9,7 +9,7 @@ import {
   Textarea,
 } from "@medusajs/ui"
 import { useEffect } from "react"
-import { useWatch } from "react-hook-form"
+import { useWatch, UseFormReturn } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { Form } from "../../../../../components/common/form"
@@ -19,7 +19,13 @@ import {
   getCurrencySymbol,
 } from "../../../../../lib/data/currencies"
 
-export const CreateCampaignFormFields = ({ form, fieldScope = "" }) => {
+export const CreateCampaignFormFields = ({
+  form,
+  fieldScope = "",
+}: {
+  form: UseFormReturn<any>
+  fieldScope?: string
+}) => {
   const { t } = useTranslation()
   const { store } = useStore()
 

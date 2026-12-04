@@ -1,3 +1,4 @@
+import { StaticCountry } from "../../../../../lib/data/countries"
 import { PlusMini, Trash } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import { Checkbox, Container, Heading, toast, usePrompt } from "@medusajs/ui"
@@ -34,7 +35,8 @@ export const RegionCountrySection = ({ region }: RegionCountrySectionProps) => {
     prefix: PREFIX,
   })
   const { countries, count } = useCountries({
-    countries: region.countries || [],
+    // Region countries come with every field the static list has
+    countries: (region.countries || []) as StaticCountry[],
     ...searchParams,
   })
 
@@ -144,7 +146,7 @@ const CountryActions = ({
   country,
   region,
 }: {
-  country: HttpTypes.AdminRegionCountry
+  country: StaticCountry
   region: HttpTypes.AdminRegion
 }) => {
   const { t } = useTranslation()
@@ -154,6 +156,7 @@ const CountryActions = ({
   const payload = region.countries
     ?.filter((c) => c.iso_2 !== country.iso_2)
     .map((c) => c.iso_2)
+    .filter((iso): iso is string => !!iso)
 
   const handleRemove = async () => {
     const res = await prompt({
@@ -203,7 +206,7 @@ const CountryActions = ({
   )
 }
 
-const columnHelper = createColumnHelper<HttpTypes.AdminRegionCountry>()
+const columnHelper = createColumnHelper<StaticCountry>()
 
 const useColumns = () => {
   const base = useCountryTableColumns()
@@ -251,5 +254,5 @@ const useColumns = () => {
       }),
     ],
     [base]
-  ) as ColumnDef<HttpTypes.AdminRegionCountry>[]
+  ) as ColumnDef<StaticCountry>[]
 }

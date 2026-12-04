@@ -21,7 +21,7 @@ export const ProductVariantEdit = () => {
   })
 
   const variant = product?.variants?.find(
-    (variant) => variant.id === variant_id
+    (variant: any) => variant.id === variant_id
   )
 
   const ready = !isProductPending && !!product

@@ -80,7 +80,7 @@ const CustomerGroupDisplay = ({
 
   const customerGroups = customer_groups
     .map(({ customer_group }) => customer_group)
-    .filter((group) => group && customerGroupIds.includes(group.id))
+    .filter((group): group is NonNullable<typeof group> => !!group && customerGroupIds.includes(group.id))
 
   return (
     <div className="txt-small-plus text-ui-fg-muted flex items-center gap-x-1.5">

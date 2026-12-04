@@ -10,7 +10,7 @@ import { Link, useSearchParams } from "react-router-dom"
 import * as z from "zod"
 import { Form } from "../../components/common/form"
 import { Accent, AuthShell, Butterfly } from "../../components/auth/auth-shell"
-import { useSignUpWithEmailPass } from "../../hooks/api/auth"
+import { useRegisterWithEmailPass } from "../../hooks/api/auth"
 import { useAcceptInvite } from "../../hooks/api/invites"
 import { isFetchError } from "../../lib/is-fetch-error"
 
@@ -201,27 +201,21 @@ const CreateView = ({
     },
   })
 
-  const { mutateAsync: signUpEmailPass, isPending: isCreatingAuthUser } =
-    useSignUpWithEmailPass()
+  const { mutateAsync: registerEmailPass, isPending: isCreatingAuthUser } =
+    useRegisterWithEmailPass()
 
   const { mutateAsync: acceptInvite, isPending: isAcceptingInvite } =
     useAcceptInvite(token)
 
   const handleSubmit = form.handleSubmit(async (data) => {
     try {
-      const authToken = await signUpEmailPass({
+      const authToken = await registerEmailPass({
         email: data.email,
         password: data.password,
       })
 
-      const invitePayload = {
-        email: data.email,
-        first_name: data.first_name,
-        last_name: data.last_name,
-      }
-
       await acceptInvite({
-        ...invitePayload,
+        name: `${data.first_name} ${data.last_name}`.trim(),
         auth_token: authToken,
       })
 

@@ -26,7 +26,7 @@ export const PriceListConfiguration = () => {
 
   const initialCustomerGroups = (customer_groups || [])
     .map(({ customer_group }) => customer_group)
-    .filter((group) => customerGroupIds.includes(group.id))
+    .filter((group): group is NonNullable<typeof group> => !!group && customerGroupIds.includes(group.id))
 
   const isCustomerGroupsReady = isPending
     ? false

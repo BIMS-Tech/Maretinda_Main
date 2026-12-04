@@ -135,7 +135,8 @@ export const fetchQuery = async (
   }: {
     method: "GET" | "POST" | "DELETE"
     body?: object
-    query?: Record<string, string | number>
+    // Each value is written as text (an array becomes a,b); empty values are skipped
+    query?: Record<string, string | number | boolean | string[] | null | undefined>
     headers?: { [key: string]: string }
   }
 ) => {

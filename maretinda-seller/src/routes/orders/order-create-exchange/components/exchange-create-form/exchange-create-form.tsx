@@ -204,7 +204,7 @@ export const ExchangeCreateForm = ({
       handleSuccess()
     } catch (e) {
       toast.error(t("general.error"), {
-        description: e.message,
+        description: (e as Error).message,
       })
     }
   })
@@ -359,7 +359,7 @@ export const ExchangeCreateForm = ({
                         const customPrice =
                           customInboundShippingAmount === ""
                             ? null
-                            : parseFloat(customInboundShippingAmount)
+                            : parseFloat(String(customInboundShippingAmount))
 
                         if (actionId) {
                           updateInboundShipping(
@@ -381,7 +381,7 @@ export const ExchangeCreateForm = ({
                           .symbol_native
                       }
                       code={order.currency_code}
-                      onValueChange={setCustomInboundShippingAmount}
+                      onValueChange={(value) => setCustomInboundShippingAmount(value ?? "")}
                       value={customInboundShippingAmount}
                       disabled={!inboundPreviewItems?.length}
                     />
@@ -430,7 +430,7 @@ export const ExchangeCreateForm = ({
                         const customPrice =
                           customOutboundShippingAmount === ""
                             ? null
-                            : parseFloat(customOutboundShippingAmount)
+                            : parseFloat(String(customOutboundShippingAmount))
 
                         if (actionId) {
                           updateOutboundShipping(
@@ -452,7 +452,7 @@ export const ExchangeCreateForm = ({
                           .symbol_native
                       }
                       code={order.currency_code}
-                      onValueChange={setCustomOutboundShippingAmount}
+                      onValueChange={(value) => setCustomOutboundShippingAmount(value ?? "")}
                       value={customOutboundShippingAmount}
                       disabled={!outboundPreviewItems?.length}
                     />

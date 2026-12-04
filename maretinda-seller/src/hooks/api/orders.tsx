@@ -180,7 +180,7 @@ export const useOrderChanges = (
 
 export const useOrderLineItems = (
   id: string,
-  query?: Record<string, string | number>,
+  query?: Record<string, string | number | string[]>,
   options?: Omit<
     UseQueryOptions<
       HttpTypes.AdminOrderLineItemsListResponse,

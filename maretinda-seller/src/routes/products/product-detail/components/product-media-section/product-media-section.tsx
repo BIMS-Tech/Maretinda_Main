@@ -64,7 +64,7 @@ export const ProductMediaSection = ({ product }: ProductMedisaSectionProps) => {
       return
     }
 
-    const mediaToKeep = product.images
+    const mediaToKeep = (product.images ?? [])
       .filter((i) => !ids.includes(i.id))
       .map((i) => ({ url: i.url }))
 
@@ -187,10 +187,12 @@ type Media = {
   isThumbnail: boolean
 }
 
-const getMedia = (product: Product) => {
-  const { images = [], thumbnail } = product
+const getMedia = (product: HttpTypes.AdminProduct) => {
+  // images can be null, which a destructuring default doesn't cover
+  const images = product.images ?? []
+  const { thumbnail } = product
 
-  const media: Media[] = images.map((image) => ({
+  const media: Media[] = images.map((image: any) => ({
     id: image.id,
     url: image.url,
     isThumbnail: image.url === thumbnail,

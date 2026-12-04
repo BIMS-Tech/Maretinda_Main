@@ -401,10 +401,7 @@ interface OperatorInputProps {
   currency: CurrencyInfo
   placeholder: string
   label: string
-  field: ControllerRenderProps<
-    CondtionalPriceRuleSchemaType,
-    `prices.${number}.lte` | `prices.${number}.gte`
-  >
+  field: ControllerRenderProps<CondtionalPriceRuleSchemaType, any>
 }
 
 const OperatorInput = ({

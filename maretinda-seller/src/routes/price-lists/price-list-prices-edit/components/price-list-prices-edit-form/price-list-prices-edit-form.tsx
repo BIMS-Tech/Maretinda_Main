@@ -131,14 +131,14 @@ function initRecord(
   const variantPrices = priceList.prices?.reduce((variants, price) => {
     const variantObject = variants[price.variant_id] || {}
 
-    const isRegionPrice = !!price.price_rules.find(
-      (item) => item.attribute === "region_id"
+    const isRegionPrice = !!price.price_rules?.find(
+      (item: any) => item.attribute === "region_id"
     )
 
     if (isRegionPrice) {
-      const regionId = price.price_rules.find(
-        (item) => item.attribute === "region_id"
-      ).value as string
+      const regionId = price.price_rules!.find(
+        (item: any) => item.attribute === "region_id"
+      )!.value as string
 
       variantObject.region_prices = {
         ...variantObject.region_prices,
@@ -157,7 +157,7 @@ function initRecord(
       }
     }
 
-    const variantId = price.price_set.variant.id
+    const variantId = price.price_set!.variant.id
 
     variants[variantId] = variantObject
 

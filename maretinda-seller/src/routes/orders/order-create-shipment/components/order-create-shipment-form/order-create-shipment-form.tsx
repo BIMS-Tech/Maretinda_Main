@@ -44,7 +44,7 @@ export function OrderCreateShipmentForm({
     await createShipment(
       {
         items: fulfillment?.items?.map((i) => ({
-          id: i.line_item_id,
+          id: i.line_item_id as string,
           quantity: i.quantity,
         })),
         labels: data.labels

@@ -19,7 +19,7 @@ export const ProductVariantDetail = () => {
   })
 
   const variant = product?.variants
-    ? product?.variants.find((item) => item.id === variant_id)
+    ? product?.variants.find((item: any) => item.id === variant_id)
     : null
 
   const { getWidgets } = useDashboardExtension()
@@ -50,7 +50,7 @@ export const ProductVariantDetail = () => {
         ) : (
           variant.inventory_items && (
             <VariantInventorySection
-              inventoryItems={variant.inventory_items.map((i) => {
+              inventoryItems={variant.inventory_items.map((i: any) => {
                 return {
                   id: i.inventory_item_id,
                   required_quantity: i.required_quantity,

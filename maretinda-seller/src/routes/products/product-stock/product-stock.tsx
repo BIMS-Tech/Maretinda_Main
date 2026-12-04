@@ -20,9 +20,9 @@ export const ProductStock = () => {
   const { product, isLoading: isProductLoading } = useProduct(id!)
   const { stock_locations, isLoading: isStockLoading } = useStockLocations()
 
-  const allVariants = product?.variants?.map((variant) => ({
+  const allVariants = product?.variants?.map((variant: any) => ({
     ...variant,
-    inventory_items: variant.inventory_items?.map((item) => ({
+    inventory_items: variant.inventory_items?.map((item: any) => ({
       ...item,
       inventory: item.inventory,
     })),
@@ -68,7 +68,7 @@ export const ProductStock = () => {
         </RouteFocusModal.Description>
         <Suspense fallback={<ProductStockFallback />}>
           <Await resolve={{ allVariants, locations: stock_locations }}>
-            {(data: {
+            {(_data: {
               variants: HttpTypes.AdminProductVariant[]
               locations: HttpTypes.AdminStockLocation[]
             }) => {

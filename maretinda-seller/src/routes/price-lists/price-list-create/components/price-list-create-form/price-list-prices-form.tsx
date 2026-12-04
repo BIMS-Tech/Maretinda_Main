@@ -41,7 +41,7 @@ export const PriceListPricesForm = ({
     fields: "title,thumbnail,*variants,+status",
   })
 
-  const products = productsRaw?.filter((product) =>
+  const products = productsRaw?.filter((product: any) =>
     ids.some((id) => id.id === product.id)
   )
 
@@ -51,7 +51,7 @@ export const PriceListPricesForm = ({
 
   useEffect(() => {
     if (!isLoading && products) {
-      products.forEach((product) => {
+      products.forEach((product: any) => {
         /**
          * If the product already exists in the form, we don't want to overwrite it.
          */
@@ -60,7 +60,7 @@ export const PriceListPricesForm = ({
         }
 
         setValue(`products.${product.id}.variants`, {
-          ...product.variants.reduce((variants, variant) => {
+          ...product.variants.reduce((variants: any, variant: any) => {
             variants[variant.id] = {
               currency_prices: {},
               region_prices: {},

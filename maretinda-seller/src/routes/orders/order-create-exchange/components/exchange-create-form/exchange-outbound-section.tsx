@@ -163,7 +163,7 @@ export const ExchangeOutboundSection = ({
           items: itemsToAdd.map((variantId) => ({
             variant_id: variantId,
             quantity: 1,
-          })),
+          })) as any,
         },
         {
           onError: (error) => {
@@ -239,7 +239,7 @@ export const ExchangeOutboundSection = ({
 
     const allItemsHaveLocation = outboundItems
       .map((i) => {
-        const item = variantItemMap.get(i.variant_id)
+        const item = variantItemMap.get(i.variant_id ?? null)
         if (!item?.variant_id || !item?.variant) {
           return true
         }
@@ -267,7 +267,7 @@ export const ExchangeOutboundSection = ({
 
       const variantIds = outboundItems
         .map((item) => item?.variant_id)
-        .filter(Boolean)
+        .filter((id): id is string => !!id)
       const variants = (
         await sdk.admin.productVariant.list(
           { id: variantIds },
@@ -302,10 +302,10 @@ export const ExchangeOutboundSection = ({
             <StackedFocusModal.Header />
 
             <AddExchangeOutboundItemsTable
-              selectedItems={outboundItems.map((i) => i.variant_id)}
+              selectedItems={outboundItems.map((i) => i.variant_id).filter((id): id is string => !!id)}
               currencyCode={order.currency_code}
               onSelectionChange={(finalSelection) => {
-                const alreadySelected = outboundItems.map((i) => i.variant_id)
+                const alreadySelected = outboundItems.map((i) => i.variant_id).filter((id): id is string => !!id)
 
                 itemsToAdd = finalSelection.filter(
                   (selection) => !alreadySelected.includes(selection)
@@ -345,10 +345,10 @@ export const ExchangeOutboundSection = ({
 
       {outboundItems.map(
         (item, index) =>
-          variantOutboundMap.get(item.variant_id) && (
+          variantOutboundMap.get(item.variant_id ?? null) && (
             <ExchangeOutboundItem
               key={item.id}
-              previewItem={variantOutboundMap.get(item.variant_id)!}
+              previewItem={variantOutboundMap.get(item.variant_id ?? null)!}
               currencyCode={order.currency_code}
               form={form}
               onRemove={() => {

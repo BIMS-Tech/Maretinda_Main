@@ -345,15 +345,16 @@ export const useUpdateReturnShipping = (
   options?: UseMutationOptions<
     HttpTypes.AdminReturnResponse,
     FetchError,
-    HttpTypes.AdminAddReturnShipping
+    HttpTypes.AdminUpdateReturnShipping & { actionId: string }
   >
 ) => {
   return useMutation({
     mutationFn: ({
       actionId,
       ...payload
-    }: HttpTypes.AdminAddReturnShipping & { actionId: string }) =>
-      sdk.admin.return.updateReturnShipping(id, actionId, payload),
+    }: HttpTypes.AdminUpdateReturnShipping & { actionId: string }) =>
+      // The SDK's type asks for shipping_option_id, which an update doesn't send
+      sdk.admin.return.updateReturnShipping(id, actionId, payload as HttpTypes.AdminAddReturnShipping),
     onSuccess: (data: any, variables: any, context: any) => {
       queryClient.invalidateQueries({
         queryKey: ordersQueryKeys.details(),

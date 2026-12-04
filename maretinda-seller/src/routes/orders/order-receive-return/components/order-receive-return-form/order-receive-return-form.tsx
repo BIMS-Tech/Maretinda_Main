@@ -41,7 +41,7 @@ export function OrderReceiveReturnForm({
    * Items on the preview order that are part of the return we are receiving currently.
    */
   const previewItems = useMemo(() => {
-    const idsMap = {}
+    const idsMap: Record<string, boolean> = {}
 
     orderReturn.items.forEach((i) => (idsMap[i.item_id] = true))
 
@@ -72,7 +72,7 @@ export function OrderReceiveReturnForm({
   )
 
   const { stock_location } = useStockLocation(
-    orderReturn.location_id,
+    orderReturn.location_id!,
     undefined,
     {
       enabled: !!orderReturn.location_id,
@@ -80,7 +80,7 @@ export function OrderReceiveReturnForm({
   )
 
   const itemsMap = useMemo(() => {
-    const ret = {}
+    const ret: Record<string, (typeof order.items)[number]> = {}
     order.items.forEach((i) => (ret[i.id] = i))
     return ret
   }, [order.items])
@@ -102,20 +102,20 @@ export function OrderReceiveReturnForm({
       ?.sort((i1, i2) => i1.id.localeCompare(i2.id))
       .forEach((item, index) => {
         const receivedAction = item.actions?.find(
-          (a) => a.action === "RECEIVE_RETURN_ITEM"
+          (a: any) => a.action === "RECEIVE_RETURN_ITEM"
         )
         const dismissedAction = item.actions?.find(
-          (a) => a.action === "RECEIVE_DAMAGED_RETURN_ITEM"
+          (a: any) => a.action === "RECEIVE_DAMAGED_RETURN_ITEM"
         )
 
         form.setValue(
           `items.${index}.quantity`,
-          receivedAction?.details.quantity,
+          (receivedAction?.details as { quantity?: number } | null | undefined)?.quantity,
           { shouldTouch: true, shouldDirty: true }
         )
         form.setValue(
           `items.${index}.dismissed_quantity`,
-          dismissedAction?.details.quantity,
+          (dismissedAction?.details as { quantity?: number } | null | undefined)?.quantity,
           { shouldTouch: true, shouldDirty: true }
         )
       })
@@ -133,12 +133,10 @@ export function OrderReceiveReturnForm({
 
       toast.success(t("general.success"), {
         description: t("orders.returns.receive.toast.success"),
-        dismissLabel: t("actions.close"),
       })
     } catch (e) {
       toast.error(t("general.error"), {
-        description: e.message,
-        dismissLabel: t("actions.close"),
+        description: (e as Error).message,
       })
     }
   })
@@ -149,8 +147,12 @@ export function OrderReceiveReturnForm({
     index: number
   ) => {
     const item = previewItems?.find((i) => i.id === itemId)
-    const action = item?.actions?.find(
-      (a) => a.action === "RECEIVE_RETURN_ITEM"
+    if (!item) {
+      return
+    }
+
+    const action = item.actions?.find(
+      (a: any) => a.action === "RECEIVE_RETURN_ITEM"
     )
 
     if (typeof value === "number" && value < 0) {
@@ -194,7 +196,7 @@ export function OrderReceiveReturnForm({
         }
       }
     } catch (e) {
-      toast.error(e.message)
+      toast.error((e as Error).message)
     }
   }
 
@@ -204,7 +206,7 @@ export function OrderReceiveReturnForm({
         await cancelReceiveReturn()
       }
     } catch (e) {
-      toast.error(e.message)
+      toast.error((e as Error).message)
     }
   }
 
@@ -279,7 +281,7 @@ export function OrderReceiveReturnForm({
                                 min={0}
                                 max={item.quantity}
                                 type="number"
-                                value={value}
+                                value={value ?? ""}
                                 className="bg-ui-bg-field-component text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                 onChange={(e) => {
                                   const value =
@@ -292,7 +294,7 @@ export function OrderReceiveReturnForm({
                                 {...field}
                                 onBlur={() => {
                                   field.onBlur()
-                                  handleQuantityChange(item.id, value, ind)
+                                  handleQuantityChange(item.id, value ?? null, ind)
                                 }}
                               />
                             </Form.Control>

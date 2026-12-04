@@ -24,7 +24,8 @@ export function ProductVariantManageInventoryItems() {
   return (
     <RouteFocusModal>
       {!isLoading && variant && (
-        <ManageVariantInventoryItemsForm variant={variant} />
+        // Fetched with *inventory_items.inventory, so each link carries its item
+        <ManageVariantInventoryItemsForm variant={variant as Parameters<typeof ManageVariantInventoryItemsForm>[0]["variant"]} />
       )}
     </RouteFocusModal>
   )

@@ -1,4 +1,4 @@
-import { RuleAttributeOptionsResponse, StoreDTO } from "@medusajs/types"
+import { AdminRuleAttributeOption, HttpTypes } from "@medusajs/types"
 import { Input } from "@medusajs/ui"
 import { useWatch } from "react-hook-form"
 import { Form } from "../../../../../../components/common/form"
@@ -16,11 +16,11 @@ type RuleValueFormFieldType = {
   name: string
   operator: string
   fieldRule: any
-  attributes: RuleAttributeOptionsResponse[]
+  attributes: AdminRuleAttributeOption[]
   ruleType: "rules" | "target-rules" | "buy-rules"
 }
 
-const buildFilters = (attribute?: string, store?: StoreDTO) => {
+const buildFilters = (attribute?: string, store?: HttpTypes.AdminStore) => {
   if (!attribute || !store) {
     return {}
   }
@@ -56,7 +56,7 @@ export const RuleValueFormField = ({
     {
       enabled:
         !!attribute?.id &&
-        ["select", "multiselect"].includes(attribute.field_type) &&
+        ["select", "multiselect"].includes(attribute.field_type ?? "") &&
         !isStoreLoading,
     }
   )

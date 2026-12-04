@@ -5,7 +5,9 @@ import { useCollection, useUpdateCollection } from "../../../hooks/api"
 export const CollectionMetadata = () => {
   const { id } = useParams()
 
-  const { collection, isPending, isError, error } = useCollection(id!)
+  // The vendor route answers { product_collection }: reading `collection`
+  // opened the form empty, and saving replaced the collection's metadata
+  const { product_collection: collection, isPending, isError, error } = useCollection(id!)
 
   const { mutateAsync, isPending: isMutating } = useUpdateCollection(
     collection?.id!

@@ -800,7 +800,7 @@ export const RouteMap: RouteObject[] = [
                     loader,
                     handle: {
                       breadcrumb: (
-                        match: UIMatch<HttpTypes.AdminCollectionResponse>
+                        match: UIMatch<{ product_collection: HttpTypes.AdminCollection }>
                       ) => <Breadcrumb {...match} />,
                     },
                   }
@@ -1302,10 +1302,6 @@ export const RouteMap: RouteObject[] = [
                   {
                     path: "edit",
                     lazy: () => import("../../routes/users/user-edit"),
-                  },
-                  {
-                    path: "metadata/edit",
-                    lazy: () => import("../../routes/users/user-metadata"),
                   },
                 ],
               },

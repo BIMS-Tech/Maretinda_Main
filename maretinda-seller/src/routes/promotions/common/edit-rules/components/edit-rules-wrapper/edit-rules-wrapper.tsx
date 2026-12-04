@@ -1,9 +1,8 @@
 import {
-  CreatePromotionRuleDTO,
-  PromotionDTO,
+  HttpTypes,
   PromotionRuleDTO,
   PromotionRuleOperatorValues,
-  PromotionRuleResponse,
+  AdminPromotionRule,
 } from "@medusajs/types"
 import { useRouteModal } from "../../../../../../components/modals"
 import {
@@ -17,7 +16,7 @@ import { EditRulesForm } from "../edit-rules-form"
 import { getRuleValue } from "./utils"
 
 type EditPromotionFormProps = {
-  promotion: PromotionDTO
+  promotion: HttpTypes.AdminPromotion
   rules: PromotionRuleDTO[]
   ruleType: RuleTypeValues
 }
@@ -45,7 +44,7 @@ export const EditRulesWrapper = ({
   const handleSubmit = (
     rulesToRemove?: { id: string; disguised: boolean; attribute: string }[]
   ) => {
-    return async function (data: { rules: PromotionRuleResponse[] }) {
+    return async function (data: { rules: AdminPromotionRule[] }) {
       const applicationMethodData: Record<any, any> = {}
       const { rules: allRules = [] } = data
       const disguisedRules = allRules.filter((rule) => rule.disguised)
@@ -56,7 +55,7 @@ export const EditRulesWrapper = ({
       // database, they are currently all under application_method. If more of these are coming
       // up, abstract this away.
       for (const rule of disguisedRules) {
-        applicationMethodData[rule.attribute] = getRuleValue(rule)
+        applicationMethodData[rule.attribute!] = getRuleValue(rule)
       }
 
       for (const rule of disguisedRulesToRemove) {
@@ -66,7 +65,7 @@ export const EditRulesWrapper = ({
       // This variable will contain the rules that are actual rule objects, without the disguised
       // objects
       const rulesData = allRules.filter((rule) => !rule.disguised)
-      const rulesToCreate: CreatePromotionRuleDTO[] = rulesData.filter(
+      const rulesToCreate = rulesData.filter(
         (rule) => !("id" in rule)
       )
       const rulesToUpdate = rulesData.filter(
@@ -97,7 +96,7 @@ export const EditRulesWrapper = ({
 
       rulesToUpdate.length &&
         (await updatePromotionRules({
-          rules: rulesToUpdate.map((rule: PromotionRuleResponse) => {
+          rules: rulesToUpdate.map((rule: AdminPromotionRule) => {
             return {
               id: rule.id!,
               attribute: rule.attribute,

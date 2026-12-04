@@ -25,7 +25,19 @@ export const isSameAddress = (
 export const getFormattedAddress = ({
   address,
 }: {
-  address?: HttpTypes.AdminOrderAddress | null
+  // Order addresses and stock location addresses share the fields used here
+  address?: {
+    first_name?: string | null
+    last_name?: string | null
+    company?: string | null
+    address_1?: string | null
+    address_2?: string | null
+    city?: string | null
+    postal_code?: string | null
+    province?: string | null
+    country?: HttpTypes.AdminOrderAddress["country"]
+    country_code?: string | null
+  } | null
 }) => {
   if (!address) {
     return []

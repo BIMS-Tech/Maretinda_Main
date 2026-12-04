@@ -28,7 +28,7 @@ function StatusBadge({ sale }: { sale: FlashSale }) {
 }
 
 export const FlashSaleListTable = () => {
-  const { flash_sales = [], count = 0, isLoading } = useFlashSales()
+  const { flash_sales = [], isLoading } = useFlashSales()
   const navigate = useNavigate()
 
   return (

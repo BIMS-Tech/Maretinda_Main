@@ -74,7 +74,7 @@ const FormExtensionField = ({ field, form }: FormExtensionFieldProps) => {
 }
 
 type FormExtensionFieldComponentProps = {
-  field: ControllerRenderProps
+  field: ControllerRenderProps<any, any>
   type: FormFieldType
   component?: ComponentType<any>
   placeholder?: string

@@ -47,7 +47,7 @@ export const ManageLocationsForm = ({
 }: EditInventoryItemAttributeFormProps) => {
   const existingLocationLevels = useMemo(
     () => new Set(item.location_levels?.map((l) => l.location_id) ?? []),
-    item.location_levels
+    [item.location_levels]
   )
 
   const { t } = useTranslation()
@@ -73,17 +73,17 @@ export const ManageLocationsForm = ({
         // If the location is not changed do nothing
         if (
           (!location.selected &&
-            !existingLocationLevels.has(location.location_id)) ||
+            !existingLocationLevels.has(location.location_id!)) ||
           (location.selected &&
-            existingLocationLevels.has(location.location_id))
+            existingLocationLevels.has(location.location_id!))
         ) {
           return acc
         }
 
         if (location.selected) {
-          acc[0].push(location.location_id)
+          acc[0].push(location.location_id!)
         } else {
-          acc[1].push(location.location_id)
+          acc[1].push(location.location_id!)
         }
         return acc
       },

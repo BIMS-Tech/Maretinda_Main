@@ -57,8 +57,9 @@ export const CustomerGroupListTable = () => {
           subHeading="Organize customers into groups. Groups can have different promotions and prices."
           rowCount={count}
           getRowId={(row) => row.id}
+          // The table hands rowHref its row (with .original), whatever the prop's type says
           rowHref={(row) => {
-            return `/customer-groups/${row.original.customer_group_id}`
+            return `/customer-groups/${(row as unknown as { original: HttpTypes.AdminCustomerGroup }).original.customer_group_id}`
           }}
           action={{
             label: t("actions.create"),
@@ -166,8 +167,8 @@ const useColumns = () => {
               label: t("actions.delete"),
               onClick: ({ row }) => {
                 handleDeleteCustomerGroup({
-                  id: row.original.customer_group_id,
-                  name: row.original.customer_group.name ?? "",
+                  id: row.original.customer_group_id!,
+                  name: row.original.customer_group?.name ?? "",
                 })
               },
             },

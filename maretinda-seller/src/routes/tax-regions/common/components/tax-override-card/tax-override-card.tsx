@@ -325,7 +325,7 @@ const useReferenceValues = (
   switch (type) {
     case TaxRateRuleReferenceType.PRODUCT:
       return {
-        labels: products.products?.map((product) => product.title),
+        labels: products.products?.map((product: any) => product.title),
         isPending: products.isPending,
         additional:
           products.products && products.count

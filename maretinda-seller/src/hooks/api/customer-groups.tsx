@@ -7,11 +7,11 @@ import {
   useMutation,
   useQuery,
 } from "@tanstack/react-query"
-import { fetchQuery, sdk } from "../../lib/client"
+import { fetchQuery } from "../../lib/client"
 import { queryClient } from "../../lib/query-client"
 import { queryKeysFactory } from "../../lib/query-key-factory"
 import { customersQueryKeys } from "./customers"
-import { filterCustomerGroups } from "../../routes/orders/common/customerGroupFiltering"
+import { CustomerGroupData, filterCustomerGroups } from "../../routes/orders/common/customerGroupFiltering"
 
 const CUSTOMER_GROUPS_QUERY_KEY = "customer_groups" as const
 export const customerGroupsQueryKeys = queryKeysFactory(
@@ -68,13 +68,17 @@ export const useCustomerGroups = (
     ...options,
   })
 
+  // The vendor route returns { customer_group_id, customer_group } links
   const filteredData = filterCustomerGroups(
-    data?.customer_groups,
+    data?.customer_groups as unknown as CustomerGroupData[] | undefined,
     filters,
     filters?.sort
   )
 
-  const customer_groups = filteredData?.filter((item) => item.customer_group)
+  // Link rows: customer_group_id and customer_group are on Medusa's type (src/types/medusa-vendor.d.ts)
+  const customer_groups = filteredData?.filter((item) => item.customer_group) as unknown as
+    | HttpTypes.AdminCustomerGroup[]
+    | undefined
 
   const count = customer_groups?.length || 0
 

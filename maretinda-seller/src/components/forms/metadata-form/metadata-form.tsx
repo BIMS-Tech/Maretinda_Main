@@ -26,10 +26,14 @@ import { Skeleton } from "../../common/skeleton"
 import { RouteDrawer, useRouteModal } from "../../modals"
 import { KeyboundForm } from "../../utilities/keybound-form"
 
-type MetaDataSubmitHook<TRes> = (
-  params: { metadata?: Record<string, any> | null },
-  callbacks: { onSuccess: () => void; onError: (error: FetchError) => void }
-) => Promise<TRes>
+// Written as a method so the hooks passed in (each with its own payload type
+// that includes metadata) are accepted; a plain function type rejects them
+type MetaDataSubmitHook<TRes> = {
+  submit(
+    params: { metadata?: Record<string, any> | null },
+    callbacks: { onSuccess: () => void; onError: (error: FetchError) => void }
+  ): Promise<TRes>
+}["submit"]
 
 type MetadataFormProps<TRes> = {
   metadata?: Record<string, any> | null

@@ -9,7 +9,6 @@ type UseShippingOptionTableQueryProps = {
 }
 
 export const useShippingOptionTableQuery = ({
-  regionId,
   pageSize = 10,
   prefix,
 }: UseShippingOptionTableQueryProps) => {

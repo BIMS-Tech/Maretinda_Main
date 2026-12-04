@@ -1,5 +1,5 @@
 import { PencilSquare } from "@medusajs/icons"
-import { HttpTypes, PromotionRuleTypes } from "@medusajs/types"
+import { HttpTypes } from "@medusajs/types"
 import { Badge, Container, Heading } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 
@@ -31,9 +31,9 @@ function RuleBlock({ rule }: RuleProps) {
           inline
           className="!txt-compact-small-plus"
           list={
-            rule.field_type === "number"
-              ? [rule.values]
-              : rule.values?.map((v) => v.label)
+            (rule.field_type === "number"
+              ? [rule.values as unknown as string]
+              : rule.values?.map((v) => v.label ?? "")) ?? []
           }
         />
       </div>
@@ -43,7 +43,8 @@ function RuleBlock({ rule }: RuleProps) {
 
 type PromotionConditionsSectionProps = {
   rules: HttpTypes.AdminPromotionRule[]
-  ruleType: PromotionRuleTypes
+  // The route paths and translation keys use the hyphenated names
+  ruleType: "rules" | "target-rules" | "buy-rules"
 }
 
 export const PromotionConditionsSection = ({
