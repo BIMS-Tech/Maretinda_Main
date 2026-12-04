@@ -21,6 +21,7 @@ import { adminAccessGate } from '../lib/admin-access'
 import { requireCaptcha } from '../lib/captcha'
 import { guardReview } from '../lib/review-guard'
 import { emailSellerAboutReview } from '../lib/review-emails'
+import { emailInvitedMember } from '../lib/invite-emails'
 import { requireVerifiedEmail } from '../lib/email-verification'
 import { codBlocked } from '../lib/cancellations'
 import { holdNewProductUntilReady, holdPublishUntilReady, publishHeldAfterSave } from '../lib/held-products'
@@ -543,7 +544,7 @@ export default defineMiddlewares({
     { matcher: '/vendor/sellers/me', method: ['POST'], middlewares: [publishHeldAfterSave] },
     { matcher: '/vendor/sellers/me/bank-info', method: ['POST'], middlewares: [publishHeldAfterSave] },
     { matcher: '/vendor/products/import', method: ['POST'], middlewares: [productCap, requireReadyShop('import products')] },
-    { matcher: '/vendor/invites', method: ['POST'], middlewares: [staffCap] },
+    { matcher: '/vendor/invites', method: ['POST'], middlewares: [staffCap, emailInvitedMember] },
     // Returns go through /store/return-cases and /vendor/return-cases (lib/return-cases), which collect the proof,
     // deadlines and refund the policy needs; Mercur's own routes would skip all of it
     { matcher: '/store/return-request', method: ['POST'], middlewares: [returnsMovedTo('your order page (Request a return)')] },
