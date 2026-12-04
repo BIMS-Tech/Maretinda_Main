@@ -122,6 +122,15 @@ f7e03128) went to production in branch `release-2026-12-04`.
   Vercel once the domains are switched (`deploy/README.md` → Test server).
   The backup script pings its heartbeat's `/fail` URL when a step fails.
 - Nothing to set on production for these. No migration.
+- **Seller panel: all 674 type errors cleared** (main e509b407, production
+  3bd19b8f, 4 December), and CI now type-checks the panel. Real bugs fixed on
+  the way: team invites couldn't be accepted (wrong route, and the page also
+  created a new shop), removing a promotion condition did nothing, collection
+  metadata opened empty (saving replaced it), the order page broke without a
+  split payment record, create-return never loaded the new return, region
+  prices crashed beside a currency price, star ratings crashed on older
+  Safari. Unusable pages were removed (order notes, member and tax-region
+  metadata). Confirm one team invite end to end on test.
 
 ## Before production
 
