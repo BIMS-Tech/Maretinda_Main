@@ -23,6 +23,7 @@ import { requireCaptcha } from '../lib/captcha'
 import { guardReturnRequest } from '../lib/return-window'
 import { guardReview } from '../lib/review-guard'
 import { emailSellerAboutReview } from '../lib/review-emails'
+import { emailInvitedMember } from '../lib/invite-emails'
 import { requireVerifiedEmail } from '../lib/email-verification'
 import { holdNewProductUntilReady, holdPublishUntilReady, publishHeldAfterSave } from '../lib/held-products'
 
@@ -560,7 +561,7 @@ export default defineMiddlewares({
     { matcher: '/vendor/sellers/me', method: ['POST'], middlewares: [publishHeldAfterSave] },
     { matcher: '/vendor/sellers/me/bank-info', method: ['POST'], middlewares: [publishHeldAfterSave] },
     { matcher: '/vendor/products/import', method: ['POST'], middlewares: [productCap, requireReadyShop('import products')] },
-    { matcher: '/vendor/invites', method: ['POST'], middlewares: [staffCap] },
+    { matcher: '/vendor/invites', method: ['POST'], middlewares: [staffCap, emailInvitedMember] },
     { matcher: '/store/return-request', method: ['POST'], middlewares: [guardReturnRequest, emailReturnUpdates] },
     { matcher: '/admin/return-request/:id', method: ['POST'], middlewares: [emailReturnUpdates] },
     { matcher: '/vendor/return-request/:id', method: ['POST'], middlewares: [emailReturnUpdates, answerReturnWithoutRefund] },
