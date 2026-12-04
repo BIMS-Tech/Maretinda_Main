@@ -24,7 +24,7 @@ describe("invitation emails", () => {
     const e = teamInviteEmail({ email: "jo@example.test", token: "t", role: "admin", shopName: "Santos Crafts" })
     expect(e.subject).toBe("Join Santos Crafts on Maretinda")
     expect(e.paragraphs[0]).toBe("Santos Crafts has invited you to its Maretinda Seller Centre as an admin.")
-    expect(e.button?.url).toBe("https://seller.example.test/invite?token=t")
+    expect(e.button?.url).toBe("https://seller.example.test/invite?token=t&email=jo%40example.test")
     expect(e.note).toBe("If the link has expired, ask for a new invite.")
   })
 
