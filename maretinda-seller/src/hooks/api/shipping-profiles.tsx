@@ -67,12 +67,13 @@ export const useShippingProfile = (
 
   return {
     ...data,
+    // Mercur prefixes the name with the seller id ("sel_…:Name"); show the name
     shipping_profile: {
       ...data?.shipping_profile,
       name: data?.shipping_profile.name.includes(":")
         ? data?.shipping_profile.name.split(":")[1]
         : data?.shipping_profile.name,
-    },
+    } as HttpTypes.AdminShippingProfile,
     ...rest,
   }
 }

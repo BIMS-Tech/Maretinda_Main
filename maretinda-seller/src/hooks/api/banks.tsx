@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query"
-import { fetchQuery } from "../../lib/client"
 
 interface PhilippineBank {
   code: string
@@ -14,7 +13,6 @@ interface BanksResponse {
   categories: string[]
 }
 
-const BANKS_QUERY_KEY = "banks"
 
 // Mock data for development/fallback - matches user's exact bank list
 const MOCK_BANKS: PhilippineBank[] = [

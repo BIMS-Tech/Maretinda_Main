@@ -144,7 +144,8 @@ export const CreatePromotionForm = () => {
           ...promotionData,
           rules: buildRulesData(rules),
           status,
-          metadata: descriptionValue ? { description: descriptionValue } : undefined,
+          // The vendor route keeps metadata, which Medusa's create type leaves out
+          ...({ metadata: descriptionValue ? { description: descriptionValue } : undefined } as {}),
           application_method: {
             ...applicationMethodData,
             ...(currencyCode ? { currency_code: currencyCode } : {}),
@@ -280,7 +281,7 @@ export const CreatePromotionForm = () => {
         for (const [subKey, subValue] of Object.entries(value)) {
           setValue(
             `application_method.${subKey}` as keyof typeof defaultValues,
-            subValue
+            subValue as any
           )
         }
       } else {

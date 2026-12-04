@@ -94,7 +94,8 @@ export const ReturnCreateForm = ({
    */
   const { setIsOpen } = useStackedModal()
   const [isShippingPriceEdit, setIsShippingPriceEdit] = useState(false)
-  const [customShippingAmount, setCustomShippingAmount] = useState(0)
+  // "" while the field is empty, which clears the custom amount
+  const [customShippingAmount, setCustomShippingAmount] = useState<number | "">(0)
   const [inventoryMap, setInventoryMap] = useState<
     Record<string, InventoryLevelDTO[]>
   >({})
@@ -175,9 +176,9 @@ export const ReturnCreateForm = ({
           note: i.actions?.find((a) => a.action === "RETURN_ITEM")
             ?.internal_note,
           reason_id: i.actions?.find((a) => a.action === "RETURN_ITEM")?.details
-            ?.reason_id,
+            ?.reason_id as string | null | undefined,
         })),
-        option_id: method ? method.shipping_option_id : "",
+        option_id: method ? (method.shipping_option_id ?? "") : "",
         location_id: activeReturn?.location_id,
         send_notification: false,
       })
@@ -220,7 +221,7 @@ export const ReturnCreateForm = ({
             ...items[ind],
             quantity: i.detail.return_requested_quantity,
             note: returnItemAction?.internal_note,
-            reason_id: returnItemAction?.details?.reason_id,
+            reason_id: returnItemAction?.details?.reason_id as string | null | undefined,
           })
         }
       } else {
@@ -271,8 +272,7 @@ export const ReturnCreateForm = ({
       handleSuccess()
     } catch (e) {
       toast.error(t("general.error"), {
-        description: e.message,
-        dismissLabel: t("actions.close"),
+        description: (e as Error).message,
       })
     }
   })
@@ -295,8 +295,8 @@ export const ReturnCreateForm = ({
   const onShippingOptionChange = async (selectedOptionId: string) => {
     const promises = preview.shipping_methods
       .map((s) => s.actions?.find((a) => a.action === "SHIPPING_ADD")?.id)
-      .filter(Boolean)
-      .map(deleteReturnShipping)
+      .filter((id): id is string => !!id)
+      .map((id) => deleteReturnShipping(id))
 
     await Promise.all(promises)
 
@@ -305,7 +305,7 @@ export const ReturnCreateForm = ({
 
   useEffect(() => {
     if (isShippingPriceEdit) {
-      document.getElementById("js-shipping-input").focus()
+      document.getElementById("js-shipping-input")?.focus()
     }
   }, [isShippingPriceEdit])
 
@@ -351,11 +351,11 @@ export const ReturnCreateForm = ({
           items.map(async (_i) => {
             const item = itemsMap.get(_i.item_id)
 
-            if (!item.variant_id) {
+            if (!item?.variant_id) {
               return undefined
             }
             return await sdk.admin.product.retrieveVariant(
-              item.product_id,
+              item.product_id as string,
               item.variant_id,
               { fields: "*inventory,*inventory.location_levels" }
             )
@@ -364,8 +364,8 @@ export const ReturnCreateForm = ({
       )
         .filter((it) => it?.variant)
         .forEach((item) => {
-          const { variant } = item
-          const levels = variant.inventory[0]?.location_levels
+          const { variant } = item!
+          const levels = variant.inventory?.[0]?.location_levels
 
           if (!levels) {
             return
@@ -468,7 +468,7 @@ export const ReturnCreateForm = ({
                 <ReturnItem
                   key={item.id}
                   item={itemsMap.get(item.item_id)!}
-                  previewItem={previewItemsMap.get(item.item_id)}
+                  previewItem={previewItemsMap.get(item.item_id)!}
                   currencyCode={order.currency_code}
                   form={form}
                   onRemove={() => {
@@ -528,7 +528,7 @@ export const ReturnCreateForm = ({
                               value={value}
                               onChange={(v) => {
                                 onChange(v)
-                                onLocationChange(v)
+                                if (v) onLocationChange(v)
                               }}
                               {...field}
                               options={(stock_locations ?? [])
@@ -576,7 +576,7 @@ export const ReturnCreateForm = ({
                               value={value}
                               onChange={(v) => {
                                 onChange(v)
-                                onShippingOptionChange(v)
+                                if (v) onShippingOptionChange(v)
                               }}
                               {...field}
                               options={(shipping_options ?? [])
@@ -654,7 +654,7 @@ export const ReturnCreateForm = ({
                     <CurrencyInput
                       id="js-shipping-input"
                       onBlur={() => {
-                        let actionId
+                        let actionId: string | undefined
 
                         preview.shipping_methods.forEach((s) => {
                           if (s.actions) {
@@ -669,10 +669,10 @@ export const ReturnCreateForm = ({
                         if (actionId) {
                           updateReturnShipping({
                             actionId,
-                            custom_amount:
-                              typeof customShippingAmount === "string"
-                                ? null
-                                : customShippingAmount,
+                            // null clears the custom amount
+                            custom_amount: (typeof customShippingAmount === "string"
+                              ? null
+                              : customShippingAmount) as number | undefined,
                           })
                         }
                         setIsShippingPriceEdit(false)

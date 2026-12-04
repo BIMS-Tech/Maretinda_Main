@@ -1,7 +1,5 @@
-import { AdminCampaign } from "@medusajs/types"
 import { Container, Heading } from "@medusajs/ui"
 import { keepPreviousData } from "@tanstack/react-query"
-import { createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { _DataTable } from "../../../../components/table/data-table"
@@ -72,7 +70,6 @@ export const CampaignListTable = () => {
   )
 }
 
-const columnHelper = createColumnHelper<AdminCampaign>()
 
 const useColumns = () => {
   const base = useCampaignTableColumns()

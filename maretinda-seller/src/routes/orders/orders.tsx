@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react'
 import { Container, Heading, StatusBadge, Table, Text } from "@medusajs/ui"
-import { useOrders } from "../../hooks/api/orders"
 
 interface OrderWithPayment {
   id: string
@@ -57,7 +56,7 @@ const getFulfillmentStatus = (status: string) => {
     case 'not_fulfilled':
       return <StatusBadge color="orange">Not Fulfilled</StatusBadge>
     case 'partially_fulfilled':
-      return <StatusBadge color="yellow">Partially Fulfilled</StatusBadge>
+      return <StatusBadge color="blue">Partially Fulfilled</StatusBadge>
     default:
       return <StatusBadge color="grey">Unknown</StatusBadge>
   }

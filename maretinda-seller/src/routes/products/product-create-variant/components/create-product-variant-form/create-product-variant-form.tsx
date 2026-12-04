@@ -220,7 +220,7 @@ export const CreateProductVariantForm = ({
               return undefined
             }
 
-            const ret: AdminCreateProductVariantPrice = {}
+            const ret = {} as AdminCreateProductVariantPrice
             const amount = castNumber(value)
 
             if (currencyOrRegion.startsWith("reg_")) {
@@ -234,7 +234,7 @@ export const CreateProductVariantForm = ({
 
             return ret
           })
-          .filter(Boolean),
+          .filter((p): p is AdminCreateProductVariantPrice => !!p),
       },
       {
         onSuccess: () => {

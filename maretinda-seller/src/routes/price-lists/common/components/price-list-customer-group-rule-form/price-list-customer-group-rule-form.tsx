@@ -59,21 +59,12 @@ export const PriceListCustomerGroupRuleForm = ({
     prefix: PREFIX,
   })
 
-  // Get the sort parameter from the raw object
-  const sortParam = raw.order
-    ? raw.order.startsWith("-")
-      ? raw.order
-      : raw.order
-    : undefined
-
   const { customer_groups, count, isLoading, isError, error } =
     useCustomerGroups(
       { ...searchParams, fields: "id,name,customers.id" },
       {
         placeholderData: keepPreviousData,
-      },
-      undefined,
-      sortParam
+      }
     )
 
   const updater: OnChangeFn<RowSelectionState> = (value) => {
@@ -87,10 +78,10 @@ export const PriceListCustomerGroupRuleForm = ({
 
     const newCustomerGroups =
       customer_groups
-        ?.filter((cg) => newIds.includes(cg.customer_group.id))
+        ?.filter((cg) => newIds.includes(cg.customer_group?.id ?? ""))
         .map((cg) => ({
-          id: cg.customer_group.id,
-          name: cg.customer_group.name!,
+          id: cg.customer_group!.id,
+          name: cg.customer_group!.name!,
         })) || []
 
     const filteredIntermediate = intermediate.filter(
@@ -114,7 +105,7 @@ export const PriceListCustomerGroupRuleForm = ({
     count,
     enablePagination: true,
     enableRowSelection: true,
-    getRowId: (row) => row.customer_group_id,
+    getRowId: (row) => row.customer_group_id!,
     rowSelection: {
       state: rowSelection,
       updater,

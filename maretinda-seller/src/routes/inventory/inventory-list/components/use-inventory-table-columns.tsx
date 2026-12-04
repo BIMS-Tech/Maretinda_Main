@@ -14,6 +14,7 @@ interface ExtendedInventoryItem extends InventoryTypes.InventoryItemDTO {
   variants?: ProductVariantDTO[] | null
   stocked_quantity?: number
   reserved_quantity?: number
+  location_levels?: InventoryTypes.InventoryLevelDTO[]
 }
 
 const columnHelper = createColumnHelper<ExtendedInventoryItem>()

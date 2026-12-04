@@ -30,18 +30,18 @@ function OrderEditItem({ item, currencyCode, orderId }: OrderEditItemProps) {
   const { mutateAsync: undoAction } = useRemoveOrderEditItem(orderId)
 
   const isAddedItem = useMemo(
-    () => !!item.actions?.find((a) => a.action === "ITEM_ADD"),
+    () => !!item.actions?.find((a: any) => a.action === "ITEM_ADD"),
     [item]
   )
 
   const isItemUpdated = useMemo(
-    () => !!item.actions?.find((a) => a.action === "ITEM_UPDATE"),
+    () => !!item.actions?.find((a: any) => a.action === "ITEM_UPDATE"),
     [item]
   )
 
   const isItemRemoved = useMemo(() => {
     // To be removed item needs to have updated quantity
-    const updateAction = item.actions?.find((a) => a.action === "ITEM_UPDATE")
+    const updateAction = item.actions?.find((a: any) => a.action === "ITEM_UPDATE")
     return !!updateAction && item.quantity === item.detail.fulfilled_quantity
   }, [item])
 
@@ -59,7 +59,7 @@ function OrderEditItem({ item, currencyCode, orderId }: OrderEditItemProps) {
       return
     }
 
-    const addItemAction = item.actions?.find((a) => a.action === "ITEM_ADD")
+    const addItemAction = item.actions?.find((a: any) => a.action === "ITEM_ADD")
 
     try {
       if (addItemAction) {
@@ -68,12 +68,12 @@ function OrderEditItem({ item, currencyCode, orderId }: OrderEditItemProps) {
         await updateOriginalItem({ quantity, itemId: item.id })
       }
     } catch (e) {
-      toast.error(e.message)
+      toast.error((e as Error).message)
     }
   }
 
   const onRemove = async () => {
-    const addItemAction = item.actions?.find((a) => a.action === "ITEM_ADD")
+    const addItemAction = item.actions?.find((a: any) => a.action === "ITEM_ADD")
 
     try {
       if (addItemAction) {
@@ -85,13 +85,13 @@ function OrderEditItem({ item, currencyCode, orderId }: OrderEditItemProps) {
         })
       }
     } catch (e) {
-      toast.error(e.message)
+      toast.error((e as Error).message)
     }
   }
 
   const onRemoveUndo = async () => {
     const updateItemAction = item.actions?.find(
-      (a) => a.action === "ITEM_UPDATE"
+      (a: any) => a.action === "ITEM_UPDATE"
     )
 
     try {
@@ -99,7 +99,7 @@ function OrderEditItem({ item, currencyCode, orderId }: OrderEditItemProps) {
         await undoAction(updateItemAction.id) // Remove action that updated items quantity to fulfilled quantity which makes it "removed"
       }
     } catch (e) {
-      toast.error(e.message)
+      toast.error((e as Error).message)
     }
   }
 
@@ -108,13 +108,13 @@ function OrderEditItem({ item, currencyCode, orderId }: OrderEditItemProps) {
       await addItems({
         items: [
           {
-            variant_id: item.variant_id,
+            variant_id: item.variant_id as string,
             quantity: item.quantity,
           },
         ],
       })
     } catch (e) {
-      toast.error(e.message)
+      toast.error((e as Error).message)
     }
   }
 

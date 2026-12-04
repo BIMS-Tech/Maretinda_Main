@@ -123,7 +123,7 @@ export const ExchangeInboundSection = ({
     {
       limit: 999,
       fields: "*prices,+service_zone.fulfillment_set.location.id",
-      stock_location_id: locationId,
+      stock_location_id: locationId as string,
     },
     {
       enabled: !!locationId,
@@ -310,7 +310,7 @@ export const ExchangeInboundSection = ({
 
       const variantIds = inboundItems
         .map((item) => item?.variant_id)
-        .filter(Boolean)
+        .filter((id): id is string => !!id)
 
       const variants = (
         await sdk.admin.productVariant.list(

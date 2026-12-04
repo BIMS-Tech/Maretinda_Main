@@ -4,9 +4,6 @@ import { Link } from "react-router-dom"
 
 import {
   ArrowLongRight,
-  ArrowPath,
-  ArrowUturnLeft,
-  ExclamationCircle,
   TriangleDownMini,
 } from "@medusajs/icons"
 import {
@@ -16,7 +13,6 @@ import {
   AdminPaymentCollection,
   AdminRegion,
   AdminReservation,
-  AdminReturn,
   PaymentStatus,
 } from "@medusajs/types"
 import {
@@ -43,7 +39,6 @@ import {
   isAmountLessThenRoundingError,
 } from "../../../../../lib/money-amount-helpers"
 import { getTotalCaptured } from "../../../../../lib/payment"
-import { getReturnableQuantity } from "../../../../../lib/rma"
 import { CopyPaymentLink } from "../copy-payment-link/copy-payment-link"
 import ShippingInfoPopover from "./shipping-info-popover"
 import { Thumbnail } from "../../../../../components/common/thumbnail"
@@ -108,17 +103,19 @@ export const OrderSummarySection = ({
     return false
   }, [reservations])
 
-  const unpaidPaymentCollection =
-    order.split_order_payment.status !== "captured"
-      ? {
-          id: order.split_order_payment.payment_collection_id,
-          amount: order.split_order_payment.authorized_amount,
-          currency_code: order.split_order_payment.currency_code,
-          authorized_amount: order.split_order_payment.authorized_amount,
-          captured_amount: order.split_order_payment.captured_amount,
-          refunded_amount: order.split_order_payment.refunded_amount,
-          status: order.split_order_payment.status,
-        }
+  // An order without Mercur's split payment record broke the whole page here
+  const split = order.split_order_payment
+  const unpaidPaymentCollection: Partial<AdminPaymentCollection> | undefined =
+    split && split.status !== "captured"
+      ? ({
+          id: split.payment_collection_id,
+          amount: split.authorized_amount,
+          currency_code: split.currency_code,
+          authorized_amount: split.authorized_amount,
+          captured_amount: split.captured_amount,
+          refunded_amount: split.refunded_amount,
+          status: split.status,
+        } as Partial<AdminPaymentCollection>)
       : undefined
 
   const { mutateAsync: markAsPaid } = useMarkPaymentCollectionAsPaid(
@@ -241,7 +238,7 @@ export const OrderSummarySection = ({
 
           {showPayment && (
             <CopyPaymentLink
-              paymentCollection={unpaidPaymentCollection}
+              paymentCollection={unpaidPaymentCollection!}
               order={order}
             />
           )}
@@ -250,7 +247,7 @@ export const OrderSummarySection = ({
             <Button
               size="small"
               variant="secondary"
-              onClick={() => handleMarkAsPaid(unpaidPaymentCollection)}
+              onClick={() => handleMarkAsPaid(unpaidPaymentCollection!)}
             >
               {t("orders.payment.markAsPaid")}
             </Button>
@@ -274,21 +271,14 @@ export const OrderSummarySection = ({
   )
 }
 
-const Header = ({
-  order,
-  orderPreview,
-}: {
+const Header = (_props: {
   order: AdminOrder
   orderPreview?: AdminOrderPreview
 }) => {
   const { t } = useTranslation()
 
   // is ture if there is no shipped items ATM
-  const shouldDisableReturn = order.items.every(
-    (i) => !(getReturnableQuantity(i) > 0)
-  )
 
-  const isOrderEditActive = orderPreview?.order_change?.change_type === "edit"
 
   return (
     <div className="flex items-center justify-between px-6 py-4">
@@ -535,9 +525,8 @@ const CostBreakdown = ({
   const automaticTaxesOn = !!order.region?.automatic_taxes
   const hasTaxLines = !!Object.keys(taxCodes).length
 
-  const discountTotal = automaticTaxesOn
-    ? order.discount_total
-    : order.discount_subtotal
+  const discountTotal =
+    (automaticTaxesOn ? order.discount_total : order.discount_subtotal) ?? 0
 
   return (
     <div className="text-ui-fg-subtle flex flex-col gap-y-2 px-6 py-4">

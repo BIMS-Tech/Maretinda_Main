@@ -37,7 +37,8 @@ export const useOrderTableQuery = ({
     order,
   } = queryObject
 
-  const searchParams: HttpTypes.AdminOrderFilters = {
+  // The vendor orders route also filters by fulfillment and payment status
+  const searchParams: HttpTypes.AdminOrderFilters & { fulfillment_status?: string[]; payment_status?: string[] } = {
     limit: pageSize,
     offset: offset ? Number(offset) : 0,
     sales_channel_id: sales_channel_id?.split(","),

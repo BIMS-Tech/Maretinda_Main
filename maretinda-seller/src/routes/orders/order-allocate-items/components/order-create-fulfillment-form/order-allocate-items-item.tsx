@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { InventoryItemDTO, OrderLineItemDTO } from "@medusajs/types"
+import { AdminOrderLineItem } from "@medusajs/types"
 import {
   Component,
   ExclamationCircleSolid,
@@ -13,19 +13,19 @@ import * as zod from "zod"
 import { Thumbnail } from "../../../../../components/common/thumbnail"
 import { getFulfillableQuantity } from "../../../../../lib/order-item"
 import { Form } from "../../../../../components/common/form"
-import { AllocateItemsSchema } from "./constants"
+import { AllocateItemsSchema, VariantInventory } from "./constants"
 
 type OrderEditItemProps = {
-  item: OrderLineItemDTO
+  item: AdminOrderLineItem
   locationId?: string
   form: UseFormReturn<zod.infer<typeof AllocateItemsSchema>>
   onQuantityChange: (
-    inventoryItem: InventoryItemDTO,
-    lineItem: OrderLineItemDTO,
+    inventoryItem: VariantInventory | undefined,
+    lineItem: AdminOrderLineItem,
     hasInventoryKit: boolean,
     value: number | null,
     isRoot?: boolean
-  ) => {}
+  ) => void
 }
 
 export function OrderAllocateItemsItem({
@@ -47,7 +47,7 @@ export function OrderAllocateItemsItem({
   })
 
   const hasInventoryKit =
-    !!variant?.inventory_items.length && variant?.inventory_items.length > 1
+    !!variant?.inventory_items?.length && variant.inventory_items.length > 1
 
   const { availableQuantity, inStockQuantity } = useMemo(() => {
     if (!variant || !locationId) {
@@ -55,7 +55,7 @@ export function OrderAllocateItemsItem({
     }
 
     const locationInventory = inventory[0]?.location_levels?.find(
-      (inv) => inv.location_id === locationId
+      (inv: any) => inv.location_id === locationId
     )
 
     if (!locationInventory) {
@@ -71,8 +71,8 @@ export function OrderAllocateItemsItem({
   const hasQuantityError =
     !hasInventoryKit &&
     availableQuantity &&
-    quantityField[`${item.id}-${item.variant?.inventory[0].id}`] &&
-    quantityField[`${item.id}-${item.variant?.inventory[0].id}`] >
+    quantityField[`${item.id}-${item.variant?.inventory?.[0]?.id}`] &&
+    Number(quantityField[`${item.id}-${item.variant?.inventory?.[0]?.id}`]) >
       availableQuantity
 
   const minValue = 0
@@ -132,13 +132,13 @@ export function OrderAllocateItemsItem({
                     {availableQuantity &&
                       !hasInventoryKit &&
                       quantityField[
-                        `${item.id}-${item.variant?.inventory[0].id}`
+                        `${item.id}-${item.variant?.inventory?.[0]?.id}`
                       ] && (
                         <span className="text-ui-fg-error txt-small ml-1">
                           -
                           {
                             quantityField[
-                              `${item.id}-${item.variant?.inventory[0].id}`
+                              `${item.id}-${item.variant?.inventory?.[0]?.id}`
                             ]
                           }
                         </span>
@@ -171,11 +171,11 @@ export function OrderAllocateItemsItem({
                 name={
                   hasInventoryKit
                     ? `quantity.${item.id}-`
-                    : `quantity.${item.id}-${item.variant?.inventory[0].id}`
+                    : `quantity.${item.id}-${item.variant?.inventory?.[0]?.id}`
                 }
                 rules={{
                   required: !hasInventoryKit,
-                  min: !hasInventoryKit && minValue,
+                  min: !hasInventoryKit ? minValue : undefined,
                   max: maxValue,
                 }}
                 render={({ field }) => {
@@ -194,7 +194,7 @@ export function OrderAllocateItemsItem({
                                 : Number(e.target.value)
 
                             onQuantityChange(
-                              item.variant?.inventory[0],
+                              item.variant?.inventory?.[0],
                               item,
                               hasInventoryKit,
                               val,
@@ -233,9 +233,9 @@ export function OrderAllocateItemsItem({
       )}
 
       {isOpen &&
-        variant.inventory.map((i, ind) => {
-          const location = i.location_levels.find(
-            (l) => l.location_id === locationId
+        variant?.inventory?.map((i: any, ind: number) => {
+          const location = i.location_levels?.find(
+            (l: any) => l.location_id === locationId
           )
 
           const hasQuantityError =
@@ -252,7 +252,7 @@ export function OrderAllocateItemsItem({
                   <span className="text-ui-fg-subtle">{i.title}</span>
                   <span className="text-ui-fg-muted">
                     {t("orders.allocateItems.requires", {
-                      num: variant.inventory_items[ind].required_quantity,
+                      num: variant.inventory_items?.[ind]?.required_quantity,
                     })}
                   </span>
                 </div>
@@ -333,7 +333,7 @@ export function OrderAllocateItemsItem({
                     />
                     /{" "}
                     {item.quantity *
-                      variant.inventory_items[ind].required_quantity}{" "}
+                      (variant.inventory_items?.[ind]?.required_quantity ?? 1)}{" "}
                     {t("fields.qty")}
                   </div>
                 </div>

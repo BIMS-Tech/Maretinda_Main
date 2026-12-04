@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Button, Divider, Heading, Input, Switch, toast } from "@medusajs/ui"
+import { Button, Divider, Heading, Input, toast } from "@medusajs/ui"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -97,7 +97,8 @@ export const ProductEditVariantForm = ({
     const nullableData = transformNullableFormData(optional)
 
     await mutateAsync(
-      {
+      // The vendor route reads the variant id from the body too
+      ({
         id: variant?.id!,
         weight: transformNullableFormNumber(weight),
         height: transformNullableFormNumber(height),
@@ -108,7 +109,7 @@ export const ProductEditVariantForm = ({
         manage_inventory,
         options,
         ...nullableData,
-      },
+      }) as HttpTypes.AdminUpdateProductVariant,
       {
         onSuccess: () => {
           handleSuccess("../")

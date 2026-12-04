@@ -59,17 +59,16 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        PreviousMonthButton: ({ className, ...props }) => (
-          <ChevronLeft
-            className={clx("absolute left-2 top-5", className)}
-            {...props}
-          />
+        // The arrows must be buttons (they were icons carrying button props)
+        PreviousMonthButton: ({ className, children: _children, ...props }) => (
+          <button type="button" className={clx("absolute left-2 top-5", className)} {...props}>
+            <ChevronLeft />
+          </button>
         ),
-        NextMonthButton: ({ className, ...props }) => (
-          <ChevronRight
-            className={clx("absolute right-2 top-5", className)}
-            {...props}
-          />
+        NextMonthButton: ({ className, children: _children, ...props }) => (
+          <button type="button" className={clx("absolute right-2 top-5", className)} {...props}>
+            <ChevronRight />
+          </button>
         ),
       }}
       {...props}

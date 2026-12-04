@@ -71,8 +71,8 @@ export const AddReturnItemsTable = ({
     if (q) {
       results = results.filter((i) => {
         return (
-          i.product_title.toLowerCase().includes(q.toLowerCase()) ||
-          i.variant_title.toLowerCase().includes(q.toLowerCase()) ||
+          (i.product_title ?? "").toLowerCase().includes(q.toLowerCase()) ||
+          (i.variant_title ?? "").toLowerCase().includes(q.toLowerCase()) ||
           i.variant_sku?.toLowerCase().includes(q.toLowerCase())
         )
       })
@@ -264,19 +264,19 @@ const filterByNumber = (
     let isValid = true
 
     if (gt) {
-      isValid = isValid && itemValue > gt
+      isValid = isValid && Number(itemValue) > gt
     }
 
     if (gte) {
-      isValid = isValid && itemValue >= gte
+      isValid = isValid && Number(itemValue) >= gte
     }
 
     if (lt) {
-      isValid = isValid && itemValue < lt
+      isValid = isValid && Number(itemValue) < lt
     }
 
     if (lte) {
-      isValid = isValid && itemValue <= lte
+      isValid = isValid && Number(itemValue) <= lte
     }
 
     return isValid

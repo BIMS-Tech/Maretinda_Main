@@ -137,7 +137,7 @@ const useColumns = ({
         name: t("fields.title"),
         header: t("fields.title"),
         field: (context) =>
-          `variants.${context.row.original.originalIndex}.title`,
+          `variants.${(context.row.original as unknown as { originalIndex: number }).originalIndex}.title`,
         type: "text",
         cell: (context) => {
           return <DataGrid.TextCell context={context} />
@@ -148,7 +148,7 @@ const useColumns = ({
         name: t("fields.sku"),
         header: t("fields.sku"),
         field: (context) =>
-          `variants.${context.row.original.originalIndex}.sku`,
+          `variants.${(context.row.original as unknown as { originalIndex: number }).originalIndex}.sku`,
         type: "text",
         cell: (context) => {
           return <DataGrid.TextCell context={context} />
@@ -164,9 +164,9 @@ const useColumns = ({
         pricePreferences,
         getFieldName: (context, value) => {
           if (context.column.id?.startsWith("currency_prices")) {
-            return `variants.${context.row.original.originalIndex}.prices.${value}`
+            return `variants.${(context.row.original as unknown as { originalIndex: number }).originalIndex}.prices.${value}`
           }
-          return `variants.${context.row.original.originalIndex}.prices.${value}`
+          return `variants.${(context.row.original as unknown as { originalIndex: number }).originalIndex}.prices.${value}`
         },
         t,
       }),

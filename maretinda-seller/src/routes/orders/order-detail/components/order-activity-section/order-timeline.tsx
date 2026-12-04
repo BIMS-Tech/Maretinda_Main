@@ -6,9 +6,9 @@ import { PropsWithChildren, ReactNode, useMemo, useState } from "react"
 import {
   AdminClaim,
   AdminExchange,
-  AdminFulfillment,
   AdminOrder,
   AdminOrderChange,
+  AdminOrderFulfillment,
   AdminReturn,
 } from "@medusajs/types"
 import { useTranslation } from "react-i18next"
@@ -21,12 +21,11 @@ import {
   useOrderChanges,
   useOrderLineItems,
 } from "../../../../../hooks/api"
-import { useCancelClaim, useClaims } from "../../../../../hooks/api/claims"
+import { useCancelClaim } from "../../../../../hooks/api/claims"
 import {
   useCancelExchange,
-  useExchanges,
 } from "../../../../../hooks/api/exchanges"
-import { useCancelReturn, useReturns } from "../../../../../hooks/api/returns"
+import { useCancelReturn } from "../../../../../hooks/api/returns"
 import { useDate } from "../../../../../hooks/use-date"
 import { getFormattedAddress } from "../../../../../lib/addresses"
 import { getStylizedAmount } from "../../../../../lib/money-amount-helpers"
@@ -38,10 +37,10 @@ type OrderTimelineProps = {
   order: AdminOrder
 }
 
-/**
- * Arbitrary high limit to ensure all notes are fetched
- */
-const NOTE_LIMIT = 9999
+// Fields the vendor order routes return that Medusa's admin types leave out
+type VendorOrder = AdminOrder & { canceled_at?: string | Date | null }
+type VendorOrderChange = AdminOrderChange & { created_by?: string }
+
 
 /**
  * Order Changes that are not related to RMA flows
@@ -109,13 +108,10 @@ export const OrderTimeline = ({ order }: OrderTimelineProps) => {
 }
 
 type Activity = {
-  title: string
+  title: ReactNode
   timestamp: string | Date
   children?: ReactNode
-  itemsToSend?: (
-    | AdminClaim["additional_items"]
-    | AdminExchange["additional_items"]
-  )[]
+  itemsToSend?: AdminClaim["additional_items"] | AdminExchange["additional_items"]
   itemsToReturn?: AdminReturn["items"]
   itemsMap?: Map<string, AdminOrderLineItem>
 }
@@ -123,19 +119,10 @@ type Activity = {
 const useActivityItems = (order: AdminOrder): Activity[] => {
   const { t } = useTranslation()
 
-  const { order_changes: orderChanges = [] } = useOrderChanges(order.id, {
-    change_type: [
-      "edit",
-      "claim",
-      "exchange",
-      "return",
-      "transfer",
-      "update_order",
-    ],
-  })
+  const { order_changes: orderChanges = [] } = useOrderChanges(order.id)
 
   const rmaChanges = orderChanges.filter(
-    (oc) => !NON_RMA_CHANGE_TYPES.includes(oc.change_type)
+    (oc) => !NON_RMA_CHANGE_TYPES.includes(oc.change_type ?? "")
   )
 
   const missingLineItemIds = getMissingLineItemIds(order, rmaChanges)
@@ -160,7 +147,7 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
       if (i) {
         _itemsMap.set(id, {
           ...i.item,
-          quantity: i.quantity,
+          quantity: (i as typeof i & { quantity: number }).quantity,
         }) // copy quantity from OrderItem to OrderLineItem
       }
     }
@@ -168,9 +155,9 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
     return _itemsMap
   }, [order.items, removedLineItems, missingLineItemIds])
 
-  const returns = []
-  const claims = []
-  const exchanges = []
+  const returns: AdminReturn[] = []
+  const claims: AdminClaim[] = []
+  const exchanges: AdminExchange[] = []
 
   // const { returns = [] } = useReturns({
   //   order_id: order.id,
@@ -189,7 +176,7 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
 
   const payments = getPaymentsFromOrder(order)
 
-  const notes = []
+  const notes: unknown[] = []
   const isLoading = false
   // const { notes, isLoading, isError, error } = useNotes(
   //   {
@@ -336,7 +323,7 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
           timestamp: ret.received_at,
           itemsToReturn: ret?.items,
           itemsMap,
-          children: <ReturnBody orderReturn={ret} isReceived />,
+          children: <ReturnBody orderReturn={ret} isCreated={false} isReceived />,
         })
       }
     }
@@ -392,11 +379,11 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
       }
 
       items.push({
-        title: t(`orders.activity.events.edit.${edit.status}`, {
+        title: t(`orders.activity.events.edit.${edit.status}` as "orders.activity.events.edit.requested", {
           editId: edit.id.slice(-7),
         }),
         timestamp:
-          edit.status === "requested"
+          (edit.status === "requested"
             ? edit.requested_at
             : edit.status === "confirmed"
               ? edit.confirmed_at
@@ -404,7 +391,7 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
                 ? edit.declined_at
                 : edit.status === "canceled"
                   ? edit.canceled_at
-                  : edit.created_at,
+                  : edit.created_at) ?? edit.created_at,
         children: isConfirmed ? <OrderEditBody edit={edit} /> : null,
       })
     }
@@ -441,9 +428,10 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
     }
 
     for (const update of orderChanges.filter(
-      (oc) => oc.change_type === "update_order"
-    )) {
-      const updateType = update.actions[0]?.details?.type
+      (oc) => (oc.change_type as string) === "update_order"
+    ) as VendorOrderChange[]) {
+      const details = update.actions[0]?.details as { type?: string; old?: any; new?: any } | undefined
+      const updateType = details?.type
 
       if (updateType === "shipping_address") {
         items.push({
@@ -451,17 +439,17 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
             <ChangeDetailsTooltip
               title={t(`orders.activity.events.update_order.shipping_address`)}
               previous={getFormattedAddress({
-                address: update.actions[0].details.old,
+                address: details?.old,
               }).join(", ")}
               next={getFormattedAddress({
-                address: update.actions[0].details.new,
+                address: details?.new,
               }).join(", ")}
             />
           ),
           timestamp: update.created_at,
           children: (
             <div className="text-ui-fg-subtle mt-2 flex gap-x-2 text-sm">
-              {t("fields.by")} <By id={update.created_by} />
+              {t("fields.by")} {update.created_by && <By id={update.created_by} />}
             </div>
           ),
         })
@@ -473,17 +461,17 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
             <ChangeDetailsTooltip
               title={t(`orders.activity.events.update_order.billing_address`)}
               previous={getFormattedAddress({
-                address: update.actions[0].details.old,
+                address: details?.old,
               }).join(", ")}
               next={getFormattedAddress({
-                address: update.actions[0].details.new,
+                address: details?.new,
               }).join(", ")}
             />
           ),
           timestamp: update.created_at,
           children: (
             <div className="text-ui-fg-subtle mt-2 flex gap-x-2 text-sm">
-              {t("fields.by")} <By id={update.created_by} />
+              {t("fields.by")} {update.created_by && <By id={update.created_by} />}
             </div>
           ),
         })
@@ -494,14 +482,14 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
           title: (
             <ChangeDetailsTooltip
               title={t(`orders.activity.events.update_order.email`)}
-              previous={update.actions[0].details.old}
-              next={update.actions[0].details.new}
+              previous={details?.old}
+              next={details?.new}
             />
           ),
           timestamp: update.created_at,
           children: (
             <div className="text-ui-fg-subtle mt-2 flex gap-x-2 text-sm">
-              {t("fields.by")} <By id={update.created_by} />
+              {t("fields.by")} {update.created_by && <By id={update.created_by} />}
             </div>
           ),
         })
@@ -516,10 +504,11 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
     //   })
     // }
 
-    if (order.canceled_at) {
+    const canceledAt = (order as VendorOrder).canceled_at
+    if (canceledAt) {
       items.push({
         title: t("orders.activity.events.canceled.title"),
-        timestamp: order.canceled_at,
+        timestamp: canceledAt,
       })
     }
 
@@ -551,7 +540,7 @@ const useActivityItems = (order: AdminOrder): Activity[] => {
 }
 
 type OrderActivityItemProps = PropsWithChildren<{
-  title: string
+  title: ReactNode
   timestamp: string | Date
   isFirst?: boolean
   itemsToSend?:
@@ -590,8 +579,9 @@ const OrderActivityItem = ({
         <div className="flex items-center justify-between">
           {itemsToSend?.length || itemsToReturn?.length ? (
             <ActivityItems
-              key={title}
-              title={title}
+              // Events with items always have a plain-text title
+              key={typeof title === "string" ? title : undefined}
+              title={typeof title === "string" ? title : ""}
               itemsToSend={itemsToSend}
               itemsToReturn={itemsToReturn}
               itemsMap={itemsMap}
@@ -747,11 +737,12 @@ const OrderActivityCollapsible = ({
 const FulfillmentCreatedBody = ({
   fulfillment,
 }: {
-  fulfillment: AdminFulfillment
+  fulfillment: AdminOrderFulfillment & { items?: { quantity: number }[] }
+  isShipment?: boolean
 }) => {
   const { t } = useTranslation()
 
-  const numberOfItems = fulfillment.items.reduce((acc, item) => {
+  const numberOfItems = (fulfillment.items ?? []).reduce((acc, item) => {
     return acc + item.quantity
   }, 0)
 
@@ -1035,7 +1026,7 @@ const TransferOrderRequestBody = ({
   return (
     <div>
       <Text size="small" className="text-ui-fg-subtle">
-        {t("orders.activity.from")}: {action.details?.original_email}
+        {t("orders.activity.from")}: {String(action.details?.original_email ?? "")}
       </Text>
 
       <Text size="small" className="text-ui-fg-subtle">

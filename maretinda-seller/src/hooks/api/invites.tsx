@@ -121,26 +121,26 @@ export const useDeleteInvite = (
   })
 }
 
+/**
+ * Joins a shop's team. Mercur's route takes the emailed invite token and the
+ * member's name, signed in as the just-registered email (auth_token). This
+ * used Medusa's admin invite route, which a seller's sign-in can't use.
+ */
 export const useAcceptInvite = (
   inviteToken: string,
   options?: UseMutationOptions<
-    HttpTypes.AdminAcceptInviteResponse,
+    { invite: { id: string } },
     FetchError,
-    HttpTypes.AdminAcceptInvite & { auth_token: string }
+    { name: string; auth_token: string }
   >
 ) => {
   return useMutation({
-    mutationFn: (payload) => {
-      const { auth_token, ...rest } = payload
-
-      return sdk.admin.invite.accept(
-        { invite_token: inviteToken, ...rest },
-        {},
-        {
-          Authorization: `Bearer ${auth_token}`,
-        }
-      )
-    },
+    mutationFn: ({ name, auth_token }) =>
+      fetchQuery("/vendor/invites/accept", {
+        method: "POST",
+        body: { token: inviteToken, name },
+        headers: { authorization: `Bearer ${auth_token}` },
+      }),
     onSuccess: (data, variables, context) => {
       options?.onSuccess?.(data, variables, context)
     },

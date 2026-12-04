@@ -47,7 +47,6 @@ export const CustomerGroupSection = ({
 
   const {
     customer_groups: customerGroups,
-    count,
     isLoading,
     isError,
     error,
@@ -78,7 +77,7 @@ export const CustomerGroupSection = ({
     data: customer_groups ?? [],
     columns,
     count: customer_groups?.length ?? 0,
-    getRowId: (row) => row.customer_group_id,
+    getRowId: (row) => row.customer_group_id!,
     enablePagination: true,
     enableRowSelection: true,
     pageSize: PAGE_SIZE,
@@ -96,8 +95,9 @@ export const CustomerGroupSection = ({
       title: t("general.areYouSure"),
       description: t("customers.groups.removeMany", {
         groups: customer_groups
-          ?.filter((g) => customerGroupIds.includes(g.id))
-          .map((g) => g.name)
+          // Rows are links: the group's id and name are on customer_group
+          ?.filter((g) => customerGroupIds.includes(g.customer_group_id!))
+          .map((g) => g.customer_group?.name)
           .join(","),
       }),
       confirmText: t("actions.remove"),
@@ -115,8 +115,8 @@ export const CustomerGroupSection = ({
           toast.success(
             t("customers.groups.removed.success", {
               groups: customer_groups!
-                .filter((cg) => customerGroupIds.includes(cg.id))
-                .map((cg) => cg?.name),
+                .filter((cg) => customerGroupIds.includes(cg.customer_group_id!))
+                .map((cg) => cg.customer_group?.name),
             })
           )
         },
@@ -189,7 +189,7 @@ const CustomerGroupRowActions = ({
   const prompt = usePrompt()
   const { t } = useTranslation()
 
-  const { mutateAsync } = useRemoveCustomersFromGroup(group.customer_group_id)
+  const { mutateAsync } = useRemoveCustomersFromGroup(group.customer_group_id!)
 
   const onRemove = async () => {
     const res = await prompt({

@@ -66,7 +66,7 @@ function ReturnInfoPopover({ orderReturn }: ReturnInfoPopoverProps) {
               {t(`orders.returns.returnRequested`)}
             </span>
             {" · "}
-            {getFullDate({ date: orderReturn.requested_at, includeTime: true })}
+            {getFullDate({ date: orderReturn.requested_at ?? orderReturn.created_at, includeTime: true })}
           </Text>
 
           <Text size="xsmall">

@@ -59,7 +59,7 @@ export const ClaimCreate = () => {
 
         setActiveClaimId(createdClaim.id)
       } catch (e) {
-        toast.error(e.message)
+        toast.error((e as Error).message)
         navigate(`/orders/${preview.id}`, { replace: true })
       } finally {
         IS_REQUEST_RUNNING = false

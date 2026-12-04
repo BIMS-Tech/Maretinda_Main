@@ -105,7 +105,7 @@ export const AddCustomerGroupsForm = ({
     enableRowSelection: (row) => {
       return !row.original.customers?.map((c) => c.id).includes(customerId)
     },
-    getRowId: (row) => row.customer_group_id,
+    getRowId: (row) => row.customer_group_id!,
     pageSize: PAGE_SIZE,
     rowSelection: {
       state: rowSelection,

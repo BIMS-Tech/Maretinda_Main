@@ -1,4 +1,5 @@
 import { Button, Container, Heading, Text } from "@medusajs/ui"
+import { HttpTypes } from "@medusajs/types"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 
@@ -33,7 +34,8 @@ export const CollectionListTable = () => {
   const columns = useColumns()
 
   const { table } = useDataTable({
-    data: product_collections ?? [],
+    // Without an id the hook answers the whole list
+    data: (product_collections as HttpTypes.AdminCollection[] | undefined) ?? [],
     columns,
     count,
     enablePagination: true,

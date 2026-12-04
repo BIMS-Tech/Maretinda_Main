@@ -222,7 +222,7 @@ const ChooseNewPassword = ({ token }: { token: string }) => {
                   disabled={isPending}
                   className={PRIMARY_BUTTON}
                 >
-                  {isPending ? t("general.loading") + "…" : t("resetPassword.resetPassword")}
+                  {isPending ? t("labels.loading") + "…" : t("resetPassword.resetPassword")}
                 </button>
               )}
             </form>
@@ -334,7 +334,7 @@ export const ResetPassword = () => {
                   disabled={isPending}
                   className={PRIMARY_BUTTON}
                 >
-                  {isPending ? t("general.loading") + "…" : t("resetPassword.sendResetInstructions")}
+                  {isPending ? t("labels.loading") + "…" : t("resetPassword.sendResetInstructions")}
                 </button>
               )}
             </form>

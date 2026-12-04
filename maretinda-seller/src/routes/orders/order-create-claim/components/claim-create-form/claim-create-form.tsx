@@ -237,7 +237,7 @@ export const ClaimCreateForm = ({
     {
       limit: 999,
       fields: "*prices,+service_zone.fulfillment_set.location.id",
-      stock_location_id: locationId,
+      stock_location_id: locationId as string,
     },
     {
       enabled: !!locationId,
@@ -505,7 +505,7 @@ export const ClaimCreateForm = ({
 
       const variantIds = inboundItems
         .map((item) => item?.variant_id)
-        .filter(Boolean)
+        .filter((id): id is string => !!id)
 
       const variants = (
         await sdk.admin.productVariant.list(
@@ -865,7 +865,7 @@ export const ClaimCreateForm = ({
                         const customPrice =
                           customInboundShippingAmount === ""
                             ? null
-                            : parseFloat(customInboundShippingAmount)
+                            : parseFloat(String(customInboundShippingAmount))
 
                         if (actionId) {
                           updateInboundShipping(
@@ -887,7 +887,7 @@ export const ClaimCreateForm = ({
                           .symbol_native
                       }
                       code={order.currency_code}
-                      onValueChange={setCustomInboundShippingAmount}
+                      onValueChange={(value) => setCustomInboundShippingAmount(value ?? "")}
                       value={customInboundShippingAmount}
                       disabled={showInboundItemsPlaceholder}
                     />
@@ -936,7 +936,7 @@ export const ClaimCreateForm = ({
                         const customPrice =
                           customOutboundShippingAmount === ""
                             ? null
-                            : parseFloat(customOutboundShippingAmount)
+                            : parseFloat(String(customOutboundShippingAmount))
 
                         if (actionId) {
                           updateOutboundShipping(
@@ -958,7 +958,7 @@ export const ClaimCreateForm = ({
                           .symbol_native
                       }
                       code={order.currency_code}
-                      onValueChange={setCustomOutboundShippingAmount}
+                      onValueChange={(value) => setCustomOutboundShippingAmount(value ?? "")}
                       value={customOutboundShippingAmount}
                       disabled={showOutboundItemsPlaceholder}
                     />

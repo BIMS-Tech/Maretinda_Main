@@ -46,11 +46,13 @@ export const EditCustomerForm = ({ customer }: EditCustomerFormProps) => {
     await mutateAsync(
       {
         email: customer.has_account ? undefined : data.email,
-        first_name: data.first_name || null,
-        last_name: data.last_name || null,
-        phone: data.phone || null,
-        company_name: data.company_name || null,
-      },
+        // null clears a field; Medusa's update type only allows string | undefined
+        first_name: (data.first_name || null) as string | undefined,
+        last_name: (data.last_name || null) as string | undefined,
+        phone: (data.phone || null) as string | undefined,
+        company_name: (data.company_name || null) as string | undefined,
+        // The vendor route also takes email for customers without an account
+      } as HttpTypes.AdminUpdateCustomer,
       {
         onSuccess: ({ customer }) => {
           toast.success(

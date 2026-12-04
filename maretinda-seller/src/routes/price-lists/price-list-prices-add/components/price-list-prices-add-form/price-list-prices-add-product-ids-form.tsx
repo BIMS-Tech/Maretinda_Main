@@ -112,7 +112,7 @@ export const PriceListPricesAddProductIdsForm = ({
   const filters = useProductTableFilters()
 
   const filteredProducts = useMemo(() => {
-    return products?.filter((product) => {
+    return products?.filter((product: any) => {
       return !priceListProducts?.some(
         (plProduct: { id: string }) => plProduct.id === product.id
       )

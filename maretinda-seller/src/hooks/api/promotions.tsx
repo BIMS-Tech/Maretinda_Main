@@ -295,14 +295,15 @@ export const usePromotionRemoveRules = (
   options?: UseMutationOptions<
     HttpTypes.AdminPromotionResponse,
     FetchError,
-    HttpTypes.BatchAddPromotionRulesReq
+    HttpTypes.BatchRemovePromotionRulesReq
   >
 ) => {
   return useMutation({
     mutationFn: (payload) =>
       fetchQuery(`/vendor/promotions/${id}/${ruleType}/batch`, {
         method: "POST",
-        body: { delete: payload.rules },
+        // Callers send rule_ids; reading payload.rules sent nothing, so no rule was ever removed
+        body: { delete: payload.rule_ids },
       }),
     onSuccess: (data, variables, context) => {
       queryClient.invalidateQueries({

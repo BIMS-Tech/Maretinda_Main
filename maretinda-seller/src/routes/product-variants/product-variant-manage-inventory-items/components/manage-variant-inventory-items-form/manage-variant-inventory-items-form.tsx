@@ -64,10 +64,10 @@ export function ManageVariantInventoryItemsForm({
 
   const form = useForm<zod.infer<typeof ManageVariantInventoryItemsSchema>>({
     defaultValues: {
-      inventory: variant.inventory_items.length
+      inventory: variant.inventory_items?.length
         ? variant.inventory_items!.map((i) => ({
             required_quantity: i.required_quantity,
-            inventory_item_id: i.inventory.id,
+            inventory_item_id: i.inventory!.id,
           }))
         : [
             {
@@ -106,7 +106,7 @@ export function ManageVariantInventoryItemsForm({
     const selectedItems: Record<string, boolean> = {}
 
     variant.inventory_items.forEach(
-      (i) => (existingItems[i.inventory.id] = i.required_quantity)
+      (i) => (existingItems[i.inventory!.id] = i.required_quantity!)
     )
 
     values.inventory.forEach((i) => (selectedItems[i.inventory_item_id] = true))
@@ -136,11 +136,11 @@ export function ManageVariantInventoryItemsForm({
     })
 
     variant.inventory_items.forEach((i) => {
-      if (!(i.inventory.id in selectedItems)) {
+      if (!(i.inventory!.id in selectedItems)) {
         payload.delete = payload.delete || []
 
         payload.delete.push({
-          inventory_item_id: i.inventory.id,
+          inventory_item_id: i.inventory!.id,
           variant_id: variant.id,
         })
       }

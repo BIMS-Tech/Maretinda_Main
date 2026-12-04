@@ -1,5 +1,5 @@
 import { XMarkMini } from "@medusajs/icons"
-import { PromotionDTO } from "@medusajs/types"
+import { AdminPromotionRule, HttpTypes } from "@medusajs/types"
 import { Badge, Button, Heading, IconButton, Select, Text } from "@medusajs/ui"
 import { forwardRef, Fragment, useEffect } from "react"
 import {
@@ -20,7 +20,7 @@ import { RuleValueFormField } from "../rule-value-form-field"
 import { requiredProductRule } from "./constants"
 
 type RulesFormFieldType = {
-  promotion?: PromotionDTO
+  promotion?: HttpTypes.AdminPromotion
   form: UseFormReturn<CreatePromotionSchemaType>
   ruleType: "rules" | "target-rules" | "buy-rules"
   setRulesToRemove?: any
@@ -93,9 +93,9 @@ export const RulesFormField = ({
       const rulesToAppend =
         promotion?.id || promotionType === "standard"
           ? rules
-          : [...rules, requiredProductRule]
+          : [...(rules ?? []), requiredProductRule]
 
-      replace(generateRuleAttributes(rulesToAppend) as any)
+      replace(generateRuleAttributes(rulesToAppend as AdminPromotionRule[]) as any)
     }
 
     if (ruleType === "target-rules" && !fields.length) {
@@ -103,9 +103,9 @@ export const RulesFormField = ({
       const rulesToAppend =
         promotion?.id || promotionType === "standard"
           ? rules
-          : [...rules, requiredProductRule]
+          : [...(rules ?? []), requiredProductRule]
 
-      replace(generateRuleAttributes(rulesToAppend) as any)
+      replace(generateRuleAttributes(rulesToAppend as AdminPromotionRule[]) as any)
     }
   }, [
     promotionType,
@@ -308,7 +308,7 @@ export const RulesFormField = ({
                     name={`${scope}.${index}.values`}
                     operator={`${scope}.${index}.operator`}
                     fieldRule={fieldRule}
-                    attributes={attributes}
+                    attributes={attributes ?? []}
                     ruleType={ruleType}
                   />
                 </div>
@@ -374,7 +374,7 @@ export const RulesFormField = ({
             onClick={() => {
               const indicesToRemove = fields
                 .map((field: any, index) => (field.required ? null : index))
-                .filter((f) => f !== null)
+                .filter((f): f is number => f !== null)
 
               setRulesToRemove &&
                 setRulesToRemove(fields.filter((field: any) => !field.required))
@@ -391,7 +391,7 @@ export const RulesFormField = ({
 
 type DisabledAttributeProps = {
   label: string
-  field: ControllerRenderProps
+  field: ControllerRenderProps<any, any>
 }
 
 /**

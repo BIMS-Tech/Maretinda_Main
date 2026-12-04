@@ -7,12 +7,14 @@ export const ExchangeCreateSchema = z.object({
       quantity: z.number(),
       reason_id: z.string().nullish(),
       note: z.string().nullish(),
+      variant_id: z.string().nullish(),
     })
   ),
   outbound_items: z.array(
     z.object({
       item_id: z.string(),
       quantity: z.number(),
+      variant_id: z.string().nullish(),
     })
   ),
   location_id: z.string().optional(),

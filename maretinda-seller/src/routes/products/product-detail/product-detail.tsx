@@ -12,7 +12,6 @@ import { ProductVariantSection } from "./components/product-variant-section"
 
 import { StockEditor } from "../../../components/common/stock-editor"
 import { useDashboardExtension } from "../../../extensions"
-import { ProductAdditionalAttributesSection } from "./components/product-additional-attribute-section/ProductAdditionalAttributesSection"
 import { Product3DModelSection } from "./components/product-3d-model-section"
 import { ProductBrandSection } from "./components/product-brand-section"
 // import { ProductShippingProfileSection } from './components/product-shipping-profile-section';

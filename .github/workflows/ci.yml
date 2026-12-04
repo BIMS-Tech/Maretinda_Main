@@ -2,7 +2,9 @@ name: CI
 
 # Checks every pull request and every push to main or production before a
 # deploy can carry a broken build: the backend type-checks and its unit tests
-# pass. It does not gate the deploy workflows; a red run here is the signal.
+# pass, and the seller panel type-checks (its Vite build doesn't, which is how
+# 674 type errors piled up there before December 2026). It does not gate the
+# deploy workflows; a red run here is the signal.
 on:
   pull_request:
   push:
@@ -29,3 +31,19 @@ jobs:
         run: yarn tsc --noEmit -p tsconfig.json
       - name: Unit tests
         run: yarn test:unit
+
+  seller:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: maretinda-seller
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: maretinda-seller/yarn.lock
+      - run: yarn install --frozen-lockfile
+      - name: Type-check
+        run: npx tsc --noEmit -p tsconfig.json
