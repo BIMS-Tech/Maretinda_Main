@@ -2,6 +2,14 @@
 # Origin Certificate (SSL/TLS mode "Full (strict)"), saved on the server as
 # certs/origin.pem + certs/origin.key. Because the cert is supplied here,
 # Caddy never requests one from Let's Encrypt.
+#
+# disable_certs makes that true for every name: Caddy only skips Let's Encrypt
+# for names the origin cert covers, and *.maretinda.com doesn't cover
+# www.teststore.maretinda.com, which has no DNS record, so the test server
+# retried a doomed certificate forever. HTTP still redirects to HTTPS.
+{
+	auto_https disable_certs
+}
 
 (origin) {
 	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
